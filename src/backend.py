@@ -44,6 +44,8 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_photos()
         elif path == '/api/version':
             self.handle_version()
+        elif path == '/api/server-ip':
+            self.handle_server_ip()
         else:
             # Serve static files
             super().do_GET()
@@ -183,6 +185,19 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
         """Return server version"""
         self.send_json({'version': VERSION})
     
+    def handle_server_ip(self):
+        """Return server IP address"""
+        import socket
+        try:
+            # Get local IP
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.connect(("8.8.8.8", 80))
+            local_ip = s.getsockname()[0]
+            s.close()
+            self.send_json({'ip': local_ip, 'port': PORT})
+        except:
+            self.send_json({'ip': 'localhost', 'port': PORT})
+    
     def send_json(self, data, status=200):
         """Send JSON response"""
         self.send_response(status)
@@ -212,6 +227,16 @@ if __name__ == '__main__':
     # Change to script directory
     os.chdir(os.path.dirname(os.path.abspath(__file__)))
     
+    # Get local IP
+    import socket
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        local_ip = s.getsockname()[0]
+        s.close()
+    except:
+        local_ip = "localhost"
+    
     print("=" * 70)
     print("  📱 iPad Dashboard Server")
     print("=" * 70)
@@ -219,7 +244,7 @@ if __name__ == '__main__':
     print("=" * 70)
     print()
     print(f"🌐 Access from iPad:")
-    print(f"   http://192.168.1.15:{PORT}/")
+    print(f"   http://{local_ip}:{PORT}/")
     print()
     print("⚠️  Important:")
     print("   - Use HTTP (not HTTPS)")
@@ -231,6 +256,8 @@ if __name__ == '__main__':
     print(f"   /api/ps5-status - PS5 network presence")
     print(f"   /api/services - Docker services status")
     print(f"   /api/photos - Photo list")
+    print(f"   /api/version - Server version")
+    print(f"   /api/server-ip - Server IP address")
     print()
     print("Press Ctrl+C to stop")
     print("=" * 70)
