@@ -2,6 +2,17 @@
 
 همه تغییرات قابل توجه در این پروژه در اینجا ثبت می‌شود.
 
+## [1.0.9] - 2026-12-25
+
+### Added
+- QR code endpoint (`/qr`) برای اتصال سریع
+- نصب خودکار qrcode library
+- Fallback SVG زیبا اگر library نصب نباشه
+- راهنمای نصب در fallback SVG
+
+### Changed
+- Server startup حالا endpoint /qr رو لیست می‌کنه
+
 ## [1.0.8] - 2026-12-25
 
 ### Added
