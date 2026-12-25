@@ -2,6 +2,14 @@
 
 همه تغییرات قابل توجه در این پروژه در اینجا ثبت می‌شود.
 
+## [1.0.10] - 2026-12-25
+
+### Fixed
+- رفع خطای PSN API grant_type
+- تغییر از `npsso_token` به `authorization_code`
+- اضافه کردن redirect_uri صحیح
+- به‌روزرسانی OAuth flow برای سازگاری با Sony API
+
 ## [1.0.9] - 2026-12-25
 
 ### Added
