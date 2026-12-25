@@ -46,7 +46,7 @@ You'll see:
 
 ### Step 2: Open on iPad
 1. Open Safari on your iPad
-2. Type: `http://[server-ip]:8888/index_v2.html`
+2. Type: `http://[server-ip]:8888/`
 3. The dashboard loads instantly!
 
 ### Step 3: Enjoy!
@@ -206,7 +206,7 @@ Add to Home Screen (see above) for automatic fullscreen
 
 The server can handle multiple connections:
 
-- **iPad**: http://192.168.1.100:8888/index_v2.html
+- **iPad**: http://192.168.1.100:8888/
 - **Phone**: Same URL, responsive layout
 - **Desktop**: Full desktop view
 - **Laptop**: Perfect for testing

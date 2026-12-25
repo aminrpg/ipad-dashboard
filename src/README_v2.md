@@ -57,7 +57,7 @@ Modern dark/light mode dashboard for iPad with weather, system monitoring, and p
 
 2. Open in iPad browser:
    ```
-   http://<server-ip>:8888/index_v2.html
+   http://<server-ip>:8888/
    ```
 
 3. The dashboard will:

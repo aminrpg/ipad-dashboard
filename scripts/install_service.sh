@@ -2,7 +2,7 @@
 # Install dashboard as a systemd service
 
 SERVICE_FILE="/etc/systemd/system/ipad-dashboard.service"
-INSTALL_DIR="$HOME/ipad_dashboard"
+INSTALL_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 
 echo "📦 Installing iPad Dashboard Service..."
 
@@ -16,7 +16,9 @@ fi
 # Get the actual user (not root)
 ACTUAL_USER=${SUDO_USER:-$USER}
 ACTUAL_HOME=$(eval echo ~$ACTUAL_USER)
-INSTALL_DIR="$ACTUAL_HOME/ipad_dashboard"
+# Use current directory as install directory
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+INSTALL_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 # Check if directory exists
 if [ ! -d "$INSTALL_DIR" ]; then

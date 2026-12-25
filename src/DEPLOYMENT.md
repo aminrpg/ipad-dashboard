@@ -18,7 +18,7 @@ The server will start on port 8888 and display:
 
 **Option A: Direct URL**
 ```
-http://[server-ip]:8888/index_v2.html
+http://[server-ip]:8888/
 ```
 
 **Option B: QR Code**

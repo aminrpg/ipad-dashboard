@@ -197,7 +197,7 @@
 ```bash
 cd src
 python3 backend.py
-# Open: http://localhost:8888/index_v2.html
+# Open: http://localhost:8888/
 ```
 
 ---
