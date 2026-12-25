@@ -5,12 +5,20 @@
 set -e
 
 REPO="aminrpg/ipad-dashboard"
-INSTALL_DIR="$HOME/ipad_dashboard"
-BACKUP_DIR="$HOME/ipad_dashboard_backup_$(date +%Y%m%d_%H%M%S)"
+INSTALL_DIR="$(cd "$(dirname "$0")" && pwd)"
+BACKUP_DIR="${INSTALL_DIR}_backup_$(date +%Y%m%d_%H%M%S)"
+TEMP_DIR="/tmp/ipad-dashboard-update-$$"
 
 echo "🔄 iPad Dashboard Auto-Update"
 echo "================================"
 echo ""
+
+# Check if running as root
+if [ "$EUID" -eq 0 ]; then
+    echo "⚠️  Don't run this with sudo"
+    echo "   Run as normal user: ./update.sh"
+    exit 1
+fi
 
 # بررسی اتصال به اینترنت
 if ! ping -c 1 github.com &> /dev/null; then
@@ -40,7 +48,7 @@ fi
 echo "🆕 آخرین نسخه: $LATEST_RELEASE"
 
 # بررسی نیاز به آپدیت
-if [ "v$CURRENT_VERSION" = "$LATEST_RELEASE" ]; then
+if [ "$CURRENT_VERSION" = "${LATEST_RELEASE#v}" ]; then
     echo ""
     echo "✅ شما آخرین نسخه را دارید!"
     exit 0
@@ -74,74 +82,48 @@ fi
 # دانلود نسخه جدید
 echo ""
 echo "📥 دانلود نسخه $LATEST_RELEASE..."
-cd /tmp
-wget -q "https://github.com/$REPO/releases/download/$LATEST_RELEASE/ipad-dashboard.tar.gz" -O ipad-dashboard-new.tar.gz
+mkdir -p "$TEMP_DIR"
+cd "$TEMP_DIR"
+wget -q --show-progress "https://github.com/$REPO/releases/latest/download/ipad-dashboard.tar.gz"
 
 if [ $? -ne 0 ]; then
     echo "❌ خطا در دانلود"
+    rm -rf "$TEMP_DIR"
     exit 1
 fi
 
 # استخراج و نصب
 echo ""
 echo "📦 استخراج فایل‌ها..."
-tar xzf ipad-dashboard-new.tar.gz
+tar xzf ipad-dashboard.tar.gz
 
 echo ""
 echo "🔄 نصب نسخه جدید..."
 
-# حفظ تنظیمات PSN اگر وجود داشته باشد
+# حفظ عکس‌ها
+if [ -d "$INSTALL_DIR/src/photos" ]; then
+    echo "📸 نگهداری عکس‌ها..."
+    cp -r "$INSTALL_DIR/src/photos/"* "$TEMP_DIR/src/photos/" 2>/dev/null || true
+fi
+
+# حفظ تنظیمات
+if [ -f "$INSTALL_DIR/config.json" ]; then
+    echo "⚙️  نگهداری تنظیمات..."
+    cp "$INSTALL_DIR/config.json" "$TEMP_DIR/config.json"
+fi
+
+# حفظ تنظیمات PSN
 if [ -f "$INSTALL_DIR/psn_config.json" ]; then
     echo "💾 حفظ تنظیمات PSN..."
-    cp "$INSTALL_DIR/psn_config.json" /tmp/psn_config_backup.json
+    cp "$INSTALL_DIR/psn_config.json" "$TEMP_DIR/psn_config.json"
 fi
 
-# حفظ تنظیمات PS5 اگر وجود داشته باشد
-if [ -f "$INSTALL_DIR/ps5_config.json" ]; then
-    echo "💾 حفظ تنظیمات PS5..."
-    cp "$INSTALL_DIR/ps5_config.json" /tmp/ps5_config_backup.json
-fi
-
-# حفظ عکس‌ها
-if [ -d "$INSTALL_DIR/photos" ] && [ "$(ls -A $INSTALL_DIR/photos)" ]; then
-    echo "💾 حفظ عکس‌ها..."
-    mkdir -p /tmp/photos_backup
-    cp -r "$INSTALL_DIR/photos/"* /tmp/photos_backup/
-fi
-
-# پاک کردن نسخه قدیمی
-rm -rf "$INSTALL_DIR"
-
-# نصب نسخه جدید
-mv ipad_dashboard "$INSTALL_DIR"
-
-# بازگردانی تنظیمات و عکس‌ها
-if [ -f "/tmp/psn_config_backup.json" ]; then
-    mv /tmp/psn_config_backup.json "$INSTALL_DIR/psn_config.json"
-    echo "✅ تنظیمات PSN بازگردانی شد"
-fi
-
-if [ -f "/tmp/ps5_config_backup.json" ]; then
-    mv /tmp/ps5_config_backup.json "$INSTALL_DIR/ps5_config.json"
-    echo "✅ تنظیمات PS5 بازگردانی شد"
-fi
-
-if [ -d "/tmp/photos_backup" ]; then
-    mkdir -p "$INSTALL_DIR/photos"
-    cp -r /tmp/photos_backup/* "$INSTALL_DIR/photos/"
-    rm -rf /tmp/photos_backup
-    echo "✅ عکس‌ها بازگردانی شد"
-fi
+# جایگزینی فایل‌ها
+echo "🔄 کپی فایل‌های جدید..."
+rsync -av --delete "$TEMP_DIR/" "$INSTALL_DIR/"
 
 # پاکسازی
-rm -f /tmp/ipad-dashboard-new.tar.gz
-
-# اجرای سرور
-echo ""
-echo "🚀 راه‌اندازی سرور..."
-cd "$INSTALL_DIR"
-chmod +x *.sh
-./start.sh
+rm -rf "$TEMP_DIR"
 
 echo ""
 echo "✅ آپدیت با موفقیت انجام شد!"
