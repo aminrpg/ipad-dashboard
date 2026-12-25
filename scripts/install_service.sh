@@ -34,8 +34,8 @@ After=network.target
 [Service]
 Type=simple
 User=$ACTUAL_USER
-WorkingDirectory=$INSTALL_DIR
-ExecStart=/usr/bin/python3 $INSTALL_DIR/backend.py
+WorkingDirectory=$INSTALL_DIR/src
+ExecStart=/usr/bin/python3 $INSTALL_DIR/src/backend.py
 Restart=always
 RestartSec=10
 
