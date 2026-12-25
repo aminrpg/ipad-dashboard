@@ -244,30 +244,8 @@
             line-height: 1.3;
         }
 
-        /* ========== Main Layout: Two Columns ========== */
+        /* ========== Main Layout: Grid with Rows ========== */
         .main-layout {
-            display: -webkit-box;
-            display: -webkit-flex;
-            display: flex;
-            gap: 16px;
-            -webkit-box-flex: 1;
-            -webkit-flex: 1;
-            flex: 1;
-            min-height: 0;
-        }
-
-        .weather-column {
-            -webkit-box-flex: 0;
-            -webkit-flex: 0 0 48%;
-            flex: 0 0 48%;
-            min-width: 0;
-        }
-
-        .carousel-column {
-            -webkit-box-flex: 1;
-            -webkit-flex: 1;
-            flex: 1;
-            min-width: 0;
             display: -webkit-box;
             display: -webkit-flex;
             display: flex;
@@ -275,6 +253,31 @@
             -webkit-box-direction: normal;
             -webkit-flex-direction: column;
             flex-direction: column;
+            gap: 16px;
+            -webkit-box-flex: 1;
+            -webkit-flex: 1;
+            flex: 1;
+            min-height: 0;
+        }
+
+        /* Row 1: Clock already positioned absolutely, carousel takes full width */
+        .carousel-row {
+            -webkit-box-flex: 1;
+            -webkit-flex: 1;
+            flex: 1;
+            min-height: 0;
+            margin-left: 200px; /* Space for clock on left */
+        }
+
+        /* Row 2: Four weather widgets */
+        .weather-row {
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
+            gap: 12px;
+            -webkit-flex-shrink: 0;
+            flex-shrink: 0;
+            height: 180px;
         }
 
         /* ========== Card Styles ========== */
@@ -329,6 +332,279 @@
             font-size: 16px;
             font-weight: 600;
             color: var(--text-primary);
+        }
+
+        /* ========== Compact Weather Widgets ========== */
+        .weather-widget {
+            -webkit-box-flex: 1;
+            -webkit-flex: 1;
+            flex: 1;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            padding: 16px;
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
+            -webkit-box-orient: vertical;
+            -webkit-box-direction: normal;
+            -webkit-flex-direction: column;
+            flex-direction: column;
+        }
+
+        .weather-widget::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: var(--gradient-card);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            pointer-events: none;
+        }
+
+        .weather-widget:hover {
+            border-color: rgba(94, 106, 210, 0.4);
+            transform: translateY(-2px);
+        }
+
+        .weather-widget:hover::before {
+            opacity: 1;
+        }
+
+        /* Temperature Widget */
+        .temp-widget {
+            -webkit-box-flex: 0;
+            -webkit-flex: 0 0 200px;
+            flex: 0 0 200px;
+            text-align: center;
+        }
+
+        .temp-widget-value {
+            font-size: 48px;
+            font-weight: 700;
+            line-height: 1;
+            margin-bottom: 12px;
+            background: var(--gradient-accent);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            position: relative;
+            z-index: 1;
+        }
+
+        .temp-widget-icon {
+            font-size: 40px;
+            margin-bottom: 10px;
+            filter: drop-shadow(0 2px 8px rgba(94, 106, 210, 0.3));
+        }
+
+        .temp-widget-desc {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+            font-weight: 500;
+            position: relative;
+            z-index: 1;
+        }
+
+        .temp-widget-location {
+            font-size: 12px;
+            color: var(--text-tertiary);
+            position: relative;
+            z-index: 1;
+        }
+
+        /* AQI Widget */
+        .aqi-widget {
+            -webkit-box-flex: 0;
+            -webkit-flex: 0 0 180px;
+            flex: 0 0 180px;
+            text-align: center;
+            -webkit-box-pack: center;
+            -webkit-justify-content: center;
+            justify-content: center;
+        }
+
+        .aqi-widget-badge {
+            display: inline-block;
+            font-size: 32px;
+            font-weight: 700;
+            padding: 12px 20px;
+            border-radius: 16px;
+            margin-bottom: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+            position: relative;
+            z-index: 1;
+        }
+
+        .aqi-widget-label {
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+            font-weight: 600;
+            position: relative;
+            z-index: 1;
+        }
+
+        .aqi-widget-details {
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
+            -webkit-box-pack: center;
+            -webkit-justify-content: center;
+            justify-content: center;
+            gap: 16px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .aqi-detail-item {
+            text-align: center;
+        }
+
+        .aqi-detail-label {
+            font-size: 11px;
+            color: var(--text-tertiary);
+            margin-bottom: 4px;
+        }
+
+        .aqi-detail-value {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        /* Sun Widget */
+        .sun-widget {
+            -webkit-box-flex: 0;
+            -webkit-flex: 0 0 200px;
+            flex: 0 0 200px;
+            -webkit-box-pack: center;
+            -webkit-justify-content: center;
+            justify-content: center;
+        }
+
+        .sun-mini-arc {
+            height: 50px;
+            position: relative;
+            margin-bottom: 12px;
+        }
+
+        .sun-mini-arc-bg {
+            position: absolute;
+            bottom: 0;
+            left: 10%;
+            right: 10%;
+            height: 40px;
+            border: 2px solid var(--border-color);
+            border-bottom: none;
+            border-top-left-radius: 40px;
+            border-top-right-radius: 40px;
+        }
+
+        .sun-mini-indicator {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+            border-radius: 50%;
+            font-size: 12px;
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
+            -webkit-box-align: center;
+            -webkit-align-items: center;
+            align-items: center;
+            -webkit-box-pack: center;
+            -webkit-justify-content: center;
+            justify-content: center;
+            box-shadow: 0 0 12px rgba(251, 191, 36, 0.6);
+            transition: all 0.5s ease;
+            bottom: -2px;
+            left: 10%;
+        }
+
+        .sun-widget-times {
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
+            -webkit-box-pack: justify;
+            -webkit-justify-content: space-between;
+            justify-content: space-between;
+            font-size: 13px;
+            color: var(--text-secondary);
+            font-weight: 600;
+            margin-bottom: 10px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .sun-widget-uv {
+            text-align: center;
+            padding: 6px 12px;
+            background: rgba(251, 191, 36, 0.15);
+            border-radius: 10px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-primary);
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Stats Widget */
+        .stats-widget {
+            -webkit-box-flex: 0;
+            -webkit-flex: 0 0 220px;
+            flex: 0 0 220px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            height: 100%;
+            position: relative;
+            z-index: 1;
+        }
+
+        .stats-grid-item {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 10px;
+            padding: 12px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        [data-theme="light"] .stats-grid-item {
+            background: rgba(0, 0, 0, 0.02);
+            border-color: rgba(0, 0, 0, 0.06);
+        }
+
+        .stats-grid-item:hover {
+            background: rgba(94, 106, 210, 0.1);
+            border-color: rgba(94, 106, 210, 0.3);
+        }
+
+        .stats-item-value {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 4px;
+        }
+
+        .stats-item-label {
+            font-size: 11px;
+            color: var(--text-tertiary);
+            font-weight: 500;
         }
 
         /* ========== Weather Card (Optimized Layout) ========== */
@@ -1089,24 +1365,10 @@
             <div class="clock-date" id="clockDate">Loading...</div>
         </div>
 
-        <!-- Main Two-Column Layout -->
+        <!-- Main Layout: Two Rows -->
         <div class="main-layout">
-            <!-- Left Column: Weather (Fixed) -->
-            <div class="weather-column">
-                <div class="card">
-                    <div class="card-header">
-                        <span class="card-icon">🌤️</span>
-                        <h2 class="card-title">آب و هوا</h2>
-                    </div>
-                    <div id="weatherContent" class="loading">
-                        <span>در حال بارگذاری...</span>
-                        <div class="spinner"></div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Right Column: Carousel -->
-            <div class="carousel-column">
+            <!-- Row 1: Carousel (Clock is absolutely positioned on left) -->
+            <div class="carousel-row">
                 <div class="carousel-container">
                     <!-- PS5 Slide (conditionally added) -->
                     <div class="carousel-slide card" id="ps5Slide" style="display: none;">
@@ -1147,6 +1409,37 @@
 
                     <!-- Carousel Indicators -->
                     <div class="carousel-indicators" id="carouselIndicators"></div>
+                </div>
+            </div>
+
+            <!-- Row 2: Four Weather Widgets -->
+            <div class="weather-row">
+                <!-- Temperature Widget -->
+                <div class="weather-widget temp-widget" id="tempWidget">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                    </div>
+                </div>
+
+                <!-- AQI Widget -->
+                <div class="weather-widget aqi-widget" id="aqiWidget">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                    </div>
+                </div>
+
+                <!-- Sun Widget -->
+                <div class="weather-widget sun-widget" id="sunWidget">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                    </div>
+                </div>
+
+                <!-- Stats Widget -->
+                <div class="weather-widget stats-widget" id="statsWidget">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -1292,82 +1585,84 @@
                 })
                 .then(function(data) {
                     if (data.status === 'success') {
-                        renderWeather(data);
+                        renderWeatherWidgets(data);
                     } else {
                         throw new Error(data.message || 'Unknown error');
                     }
                 })
                 .catch(function(error) {
-                    document.getElementById('weatherContent').innerHTML = 
-                        '<div class="error">خطا در دریافت اطلاعات آب و هوا: ' + error.message + '</div>';
+                    // Show error in all widgets
+                    var errorHtml = '<div class="error" style="font-size: 11px; padding: 8px;">خطا: ' + error.message + '</div>';
+                    document.getElementById('tempWidget').innerHTML = errorHtml;
+                    document.getElementById('aqiWidget').innerHTML = errorHtml;
+                    document.getElementById('sunWidget').innerHTML = errorHtml;
+                    document.getElementById('statsWidget').innerHTML = errorHtml;
                 });
         }
 
-        function renderWeather(data) {
+        function renderWeatherWidgets(data) {
             var current = data.current;
             var sun = data.sun;
             var aqi = data.air_quality;
             var location = data.location;
 
+            // 1. Temperature Widget
+            var tempHtml = '<div class="temp-widget-icon">' + current.icon + '</div>' +
+                '<div class="temp-widget-value">' + Math.round(current.temperature) + '°</div>' +
+                '<div class="temp-widget-desc">' + current.description + '</div>' +
+                '<div class="temp-widget-location">📍 ' + location.city + '</div>';
+            document.getElementById('tempWidget').innerHTML = tempHtml;
+
+            // 2. AQI Widget
+            var aqiHtml = '<div class="aqi-widget-badge" style="background-color: ' + aqi.level.color + '; color: #000;">' +
+                aqi.aqi +
+                '</div>' +
+                '<div class="aqi-widget-label">' + aqi.level.level + '</div>' +
+                '<div class="aqi-widget-details">' +
+                    '<div class="aqi-detail-item">' +
+                        '<div class="aqi-detail-label">PM2.5</div>' +
+                        '<div class="aqi-detail-value">' + aqi.pm25.toFixed(1) + '</div>' +
+                    '</div>' +
+                    '<div class="aqi-detail-item">' +
+                        '<div class="aqi-detail-label">PM10</div>' +
+                        '<div class="aqi-detail-value">' + aqi.pm10.toFixed(1) + '</div>' +
+                    '</div>' +
+                '</div>';
+            document.getElementById('aqiWidget').innerHTML = aqiHtml;
+
+            // 3. Sun Widget
             var sunPosition = calculateSunPosition(sun.sunrise, sun.sunset);
-            
-            var html = '<div class="weather-main">' +
-                '<div class="weather-left">' +
-                    '<div class="weather-temp-section">' +
-                        '<div class="weather-temp">' +
-                            '<div class="temp-value">' + Math.round(current.temperature) + '°</div>' +
-                            '<div class="temp-desc">' + current.description + '</div>' +
-                            '<div class="temp-location">📍 ' + location.city + '</div>' +
-                        '</div>' +
-                        '<div class="weather-visual">' +
-                            '<div class="weather-icon-large">' + current.icon + '</div>' +
-                            '<div class="aqi-badge" style="background-color: ' + aqi.level.color + '">' +
-                                'AQI ' + aqi.aqi + ' • ' + aqi.level.level +
-                            '</div>' +
-                        '</div>' +
-                    '</div>' +
+            var sunHtml = '<div class="sun-mini-arc">' +
+                    '<div class="sun-mini-arc-bg"></div>' +
+                    '<div class="sun-mini-indicator" style="left: calc(10% + ' + sunPosition + '% * 0.8)">☀️</div>' +
                 '</div>' +
-                '<div class="weather-stats">' +
-                    '<div class="stat-item">' +
-                        '<div class="stat-label">احساس دما</div>' +
-                        '<div class="stat-value">' + Math.round(current.feels_like) + '°C</div>' +
-                    '</div>' +
-                    '<div class="stat-item">' +
-                        '<div class="stat-label">رطوبت</div>' +
-                        '<div class="stat-value">' + current.humidity + '%</div>' +
-                    '</div>' +
-                    '<div class="stat-item">' +
-                        '<div class="stat-label">باد</div>' +
-                        '<div class="stat-value">' + current.wind_speed.toFixed(1) + ' m/s</div>' +
-                    '</div>' +
-                    '<div class="stat-item">' +
-                        '<div class="stat-label">فشار</div>' +
-                        '<div class="stat-value">' + Math.round(current.pressure) + ' hPa</div>' +
-                    '</div>' +
-                    '<div class="stat-item">' +
-                        '<div class="stat-label">PM2.5</div>' +
-                        '<div class="stat-value">' + aqi.pm25.toFixed(1) + '</div>' +
-                    '</div>' +
-                    '<div class="stat-item">' +
-                        '<div class="stat-label">PM10</div>' +
-                        '<div class="stat-value">' + aqi.pm10.toFixed(1) + '</div>' +
-                    '</div>' +
-                '</div>' +
-            '</div>' +
-            
-            '<div class="sun-position">' +
-                '<div class="sun-arc-container">' +
-                    '<div class="sun-arc-bg"></div>' +
-                    '<div class="sun-indicator" id="sunIndicator" style="left: ' + sunPosition + '%">☀️</div>' +
-                '</div>' +
-                '<div class="sun-times">' +
+                '<div class="sun-widget-times">' +
                     '<span>🌅 ' + formatTime(sun.sunrise) + '</span>' +
-                    '<span>UV ' + sun.uv_index.toFixed(1) + '</span>' +
                     '<span>🌇 ' + formatTime(sun.sunset) + '</span>' +
                 '</div>' +
-            '</div>';
+                '<div class="sun-widget-uv">UV Index: ' + sun.uv_index.toFixed(1) + '</div>';
+            document.getElementById('sunWidget').innerHTML = sunHtml;
 
-            document.getElementById('weatherContent').innerHTML = html;
+            // 4. Stats Widget
+            var statsHtml = '<div class="stats-grid">' +
+                '<div class="stats-grid-item">' +
+                    '<div class="stats-item-value">' + Math.round(current.feels_like) + '°C</div>' +
+                    '<div class="stats-item-label">احساس دما</div>' +
+                '</div>' +
+                '<div class="stats-grid-item">' +
+                    '<div class="stats-item-value">' + current.humidity + '%</div>' +
+                    '<div class="stats-item-label">رطوبت</div>' +
+                '</div>' +
+                '<div class="stats-grid-item">' +
+                    '<div class="stats-item-value">' + current.wind_speed.toFixed(1) + '</div>' +
+                    '<div class="stats-item-label">باد (m/s)</div>' +
+                '</div>' +
+                '<div class="stats-grid-item">' +
+                    '<div class="stats-item-value">' + Math.round(current.pressure) + '</div>' +
+                    '<div class="stats-item-label">فشار (hPa)</div>' +
+                '</div>' +
+            '</div>';
+            document.getElementById('statsWidget').innerHTML = statsHtml;
         }
 
         function calculateSunPosition(sunrise, sunset) {
