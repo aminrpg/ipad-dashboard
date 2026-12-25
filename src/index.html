@@ -294,7 +294,7 @@
         </div>
         
         <div class="footer">
-            نسخه 1.0.11 • آخرین بروزرسانی: <span id="lastUpdate">--</span>
+            نسخه <span id="version">1.0.11</span> • آخرین بروزرسانی: <span id="lastUpdate">--</span>
         </div>
     </div>
 
@@ -522,6 +522,20 @@
             document.getElementById('lastUpdate').textContent = timeStr;
         }
         
+        // Update version from API
+        function updateVersion() {
+            fetch(API_BASE + '/api/version')
+                .then(function(response) { return response.json(); })
+                .then(function(data) {
+                    if (data.version) {
+                        document.getElementById('version').textContent = data.version;
+                    }
+                })
+                .catch(function(error) {
+                    // Keep static version on error
+                });
+        }
+        
         // Check for updates
         function checkVersion() {
             fetch(API_BASE + '/api/version')
@@ -564,6 +578,7 @@
         window.onload = function() {
             updateAll();
             loadPhotos();
+            updateVersion();
             
             // Update time every second
             setInterval(updateDateTime, 1000);
