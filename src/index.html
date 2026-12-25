@@ -189,8 +189,9 @@
 <body>
     <div class="container">
         <div class="header">
+            <div class="language-toggle" onclick="toggleLanguage()">EN</div>
             <div class="time" id="time">--:--:--</div>
-            <div class="date" id="date">در حال بارگذاری...</div>
+            <div class="date" id="date">loading...</div>
         </div>
         
         <div class="grid">
@@ -266,6 +267,59 @@
         
         var currentPhotoIndex = 0;
         var photos = [];
+        var currentLang = 'fa'; // 'fa' or 'en'
+        
+        // Translations
+        var translations = {
+            fa: {
+                days: ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنج‌شنبه', 'جمعه', 'شنبه'],
+                months: ['ژانویه', 'فوریه', 'مارس', 'آوریل', 'می', 'ژوئن', 'ژوئیه', 'اوت', 'سپتامبر', 'اکتبر', 'نوامبر', 'دسامبر'],
+                weather: 'آب‌وهوای تهران',
+                clear: 'آسمان صاف',
+                cloudy: 'ابری',
+                rainy: 'بارانی',
+                pi: 'Raspberry Pi',
+                cpu: 'CPU:',
+                ram: 'RAM:',
+                temp: 'دما:',
+                ps5: 'PlayStation 5',
+                online: 'آنلاین',
+                offline: 'آفلاین',
+                playing: 'در حال بازی',
+                notPlaying: 'در حال بازی نیست',
+                photos: 'عکس',
+                version: 'نسخه',
+                lastUpdate: 'آخرین بروزرسانی:'
+            },
+            en: {
+                days: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+                months: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+                weather: 'Tehran Weather',
+                clear: 'Clear Sky',
+                cloudy: 'Cloudy',
+                rainy: 'Rainy',
+                pi: 'Raspberry Pi',
+                cpu: 'CPU:',
+                ram: 'RAM:',
+                temp: 'Temp:',
+                ps5: 'PlayStation 5',
+                online: 'Online',
+                offline: 'Offline',
+                playing: 'Playing',
+                notPlaying: 'Not Playing',
+                photos: 'Photos',
+                version: 'Version',
+                lastUpdate: 'Last Update:'
+            }
+        };
+        
+        // Toggle language
+        function toggleLanguage() {
+            currentLang = currentLang === 'fa' ? 'en' : 'fa';
+            document.getElementById('langToggle').textContent = currentLang === 'fa' ? 'EN' : 'FA';
+            document.body.dir = currentLang === 'fa' ? 'rtl' : 'ltr';
+            updateAll();
+        }
         
         // Polyfills for old iOS
         if (!String.prototype.includes) {
@@ -286,13 +340,10 @@
                          (m < 10 ? '0' : '') + m + ':' + 
                          (s < 10 ? '0' : '') + s;
             
-            var days = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنج‌شنبه', 'جمعه', 'شنبه'];
-            var months = ['ژانویه', 'فوریه', 'مارس', 'آوریل', 'می', 'ژوئن', 
-                         'ژوئیه', 'اوت', 'سپتامبر', 'اکتبر', 'نوامبر', 'دسامبر'];
-            
-            var dateStr = days[now.getDay()] + ' ' + 
+            var t = translations[currentLang];
+            var dateStr = t.days[now.getDay()] + ' ' + 
                          now.getDate() + ' ' + 
-                         months[now.getMonth()] + ' ' + 
+                         t.months[now.getMonth()] + ' ' + 
                          now.getFullYear();
             
             document.getElementById('time').textContent = timeStr;
