@@ -38,6 +38,8 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_pi_status()
         elif path == '/api/ps5-status':
             self.handle_ps5_status()
+        elif path == '/api/weather':
+            self.handle_weather()
         elif path == '/api/services':
             self.handle_services()
         elif path == '/api/photos':
@@ -125,6 +127,42 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
                 }
             
             self.send_json(response)
+        except Exception as e:
+            self.send_json({'status': 'error', 'message': str(e)}, 500)
+    
+    def handle_weather(self):
+        """Get weather data with AQI and sun position"""
+        try:
+            # Import weather API v2
+            import sys
+            sys.path.insert(0, os.path.dirname(__file__))
+            from weather_api_v2 import get_weather_data, get_location_from_ip
+            
+            # Load config
+            config_path = os.path.join(os.path.dirname(__file__), '..', 'config.json')
+            config = {}
+            try:
+                with open(config_path, 'r') as f:
+                    config = json.load(f)
+            except:
+                config = {'city': 'Tehran', 'weather': {'auto_location': True}}
+            
+            # Get location
+            if config.get('weather', {}).get('auto_location', True):
+                location = get_location_from_ip()
+                if location:
+                    lat, lon, city = location['lat'], location['lon'], location['city']
+                else:
+                    # Fallback to Tehran
+                    lat, lon, city = 35.6892, 51.3890, config.get('city', 'Tehran')
+            else:
+                # Use configured city (Tehran default)
+                lat, lon, city = 35.6892, 51.3890, config.get('city', 'Tehran')
+            
+            # Get weather data
+            weather = get_weather_data(lat, lon, city)
+            self.send_json(weather)
+            
         except Exception as e:
             self.send_json({'status': 'error', 'message': str(e)}, 500)
     
