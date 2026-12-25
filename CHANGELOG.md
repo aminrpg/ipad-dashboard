@@ -2,6 +2,20 @@
 
 همه تغییرات قابل توجه در این پروژه در اینجا ثبت می‌شود.
 
+## [1.0.11] - 2026-12-25
+
+### Changed
+- استفاده از PSNAWP library به جای OAuth دستی
+- Authentication خودکار و ساده‌تر
+- قابل اعتمادتر و به‌روزتر
+
+### Added
+- فایل psn_api_psnawp.py با PSNAWP implementation
+- PSNAWP به requirements.txt
+
+### Fixed
+- مشکل PSN API authentication با استفاده از library به‌روز
+
 ## [1.0.10] - 2026-12-25
 
 ### Fixed
