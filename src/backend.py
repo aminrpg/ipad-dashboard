@@ -46,6 +46,8 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_version()
         elif path == '/api/server-ip':
             self.handle_server_ip()
+        elif path == '/qr':
+            self.handle_qrcode()
         else:
             # Serve static files
             super().do_GET()
@@ -198,6 +200,75 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
         except:
             self.send_json({'ip': 'localhost', 'port': PORT})
     
+    def handle_qrcode(self):
+        """Generate QR code for server URL"""
+        import socket
+        try:
+            # Get local IP
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.connect(("8.8.8.8", 80))
+            local_ip = s.getsockname()[0]
+            s.close()
+            
+            url = f"http://{local_ip}:{PORT}/"
+            
+            # Generate QR code SVG
+            # Using a simple QR code generator without external dependencies
+            # For production, consider using 'qrcode' library
+            svg = self.generate_qr_svg(url)
+            
+            self.send_response(200)
+            self.send_header('Content-Type', 'image/svg+xml')
+            self.send_header('Cache-Control', 'no-cache')
+            self.end_headers()
+            self.wfile.write(svg.encode('utf-8'))
+        except Exception as e:
+            self.send_json({'status': 'error', 'message': str(e)}, 500)
+    
+    def generate_qr_svg(self, text):
+        """Generate QR code SVG"""
+        try:
+            import qrcode
+            import qrcode.image.svg
+            from io import BytesIO
+            
+            # Create QR code
+            qr = qrcode.QRCode(
+                version=1,
+                error_correction=qrcode.constants.ERROR_CORRECT_L,
+                box_size=10,
+                border=4,
+            )
+            qr.add_data(text)
+            qr.make(fit=True)
+            
+            # Generate SVG
+            factory = qrcode.image.svg.SvgPathImage
+            img = qr.make_image(fill_color="black", back_color="white", image_factory=factory)
+            
+            # Convert to string
+            stream = BytesIO()
+            img.save(stream)
+            return stream.getvalue().decode('utf-8')
+        except ImportError:
+            # Fallback if qrcode not installed
+            return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" width="400" height="500">
+  <defs>
+    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#667eea;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#764ba2;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  <rect width="400" height="500" fill="url(#grad)"/>
+  <rect x="50" y="50" width="300" height="300" fill="white" rx="20"/>
+  <text x="200" y="200" text-anchor="middle" font-size="60" fill="#667eea">📱</text>
+  <text x="200" y="250" text-anchor="middle" font-size="18" fill="#667eea" font-weight="bold">iPad Dashboard</text>
+  <text x="200" y="380" text-anchor="middle" font-size="14" fill="white">اسکن کن و وصل شو:</text>
+  <text x="200" y="410" text-anchor="middle" font-size="16" font-weight="bold" fill="white">{text}</text>
+  <text x="200" y="450" text-anchor="middle" font-size="12" fill="rgba(255,255,255,0.7)">برای نصب qrcode:</text>
+  <text x="200" y="470" text-anchor="middle" font-size="11" fill="rgba(255,255,255,0.7)">pip3 install qrcode[pil]</text>
+</svg>'''
+    
     def send_json(self, data, status=200):
         """Send JSON response"""
         self.send_response(status)
@@ -252,6 +323,7 @@ if __name__ == '__main__':
     print()
     print("📋 Available endpoints:")
     print(f"   / - Main dashboard")
+    print(f"   /qr - QR code for easy connection")
     print(f"   /api/pi-status - Raspberry Pi stats")
     print(f"   /api/ps5-status - PS5 network presence")
     print(f"   /api/services - Docker services status")
