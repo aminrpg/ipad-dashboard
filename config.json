@@ -1,0 +1,29 @@
+{
+  "version": "2.0.0",
+  "city": "Tehran",
+  "country": "Iran",
+  "language": "fa",
+  "theme": "auto",
+  "weather": {
+    "api": "open-meteo",
+    "units": "metric",
+    "auto_location": true
+  },
+  "display": {
+    "show_aqi": true,
+    "show_sun_position": true,
+    "show_detailed_weather": true,
+    "photo_interval": 10,
+    "update_interval": 30
+  },
+  "raspberry_pi": {
+    "enabled": true,
+    "monitor_cpu": true,
+    "monitor_memory": true,
+    "monitor_temperature": true
+  },
+  "ps5": {
+    "enabled": true,
+    "use_psnawp": true
+  }
+}

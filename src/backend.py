@@ -14,7 +14,7 @@ from urllib.parse import urlparse, parse_qs
 from datetime import datetime
 
 PORT = 8888
-VERSION = "1.0.11"  # نسخه سرور
+VERSION = "2.0.0"  # نسخه سرور
 
 class DashboardHandler(http.server.SimpleHTTPRequestHandler):
     
