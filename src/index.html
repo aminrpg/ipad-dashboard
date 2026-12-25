@@ -585,14 +585,14 @@
             background: #ff5757;
         }
 
-        /* ========== Photo Slideshow (For Carousel) ========== */
+        /* ========== Photo Slideshow (Enhanced) ========== */
         .photo-container {
             position: relative;
             width: 100%;
             height: 100%;
             border-radius: 12px;
             overflow: hidden;
-            background: var(--bg-secondary);
+            background: rgba(0, 0, 0, 0.3);
         }
 
         .photo-slide {
@@ -603,16 +603,129 @@
             height: 100%;
             opacity: 0;
             transition: opacity 1s ease-in-out;
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
+            -webkit-box-align: center;
+            -webkit-align-items: center;
+            align-items: center;
+            -webkit-box-pack: center;
+            -webkit-justify-content: center;
+            justify-content: center;
         }
 
         .photo-slide.active {
             opacity: 1;
+            z-index: 1;
         }
 
         .photo-slide img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
+            max-width: 100%;
+            max-height: 100%;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            border-radius: 8px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            animation: kenBurns 8s ease-in-out infinite alternate;
+        }
+
+        @keyframes kenBurns {
+            0% {
+                transform: scale(1) translate(0, 0);
+            }
+            100% {
+                transform: scale(1.05) translate(-2%, -2%);
+            }
+        }
+
+        .photo-counter {
+            position: absolute;
+            bottom: 16px;
+            right: 16px;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            color: #fff;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+            z-index: 2;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .photo-controls {
+            position: absolute;
+            bottom: 16px;
+            left: 16px;
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
+            gap: 8px;
+            z-index: 2;
+        }
+
+        .photo-btn {
+            width: 40px;
+            height: 40px;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            color: #fff;
+            font-size: 18px;
+            cursor: pointer;
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
+            -webkit-box-align: center;
+            -webkit-align-items: center;
+            align-items: center;
+            -webkit-box-pack: center;
+            -webkit-justify-content: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .photo-btn:hover {
+            background: rgba(94, 106, 210, 0.8);
+            border-color: rgba(94, 106, 210, 0.3);
+            transform: scale(1.1);
+        }
+
+        .photo-btn:active {
+            transform: scale(0.95);
+        }
+
+        .photo-dots {
+            position: absolute;
+            bottom: 70px;
+            left: 50%;
+            -webkit-transform: translateX(-50%);
+            transform: translateX(-50%);
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
+            gap: 8px;
+            z-index: 2;
+        }
+
+        .photo-dot {
+            width: 8px;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .photo-dot.active {
+            background: rgba(255, 255, 255, 0.9);
+            width: 24px;
+            border-radius: 4px;
         }
 
         /* ========== Loading State ========== */
@@ -1038,7 +1151,11 @@
             document.getElementById('ps5Content').innerHTML = html;
         }
 
-        // ========== Photo Slideshow ==========
+        // ========== Photos Slideshow (Enhanced) ==========
+        var currentPhotoIndex = 0;
+        var photosList = [];
+        var photoTimer = null;
+
         function loadPhotos() {
             fetch(API_BASE + '/api/photos')
                 .then(function(response) {
@@ -1062,33 +1179,107 @@
 
         function initPhotoSlideshow() {
             var container = document.getElementById('photoContainer');
-            container.innerHTML = '';
+            var html = '';
             
+            // Create slides
             for (var i = 0; i < photosList.length; i++) {
-                var slide = document.createElement('div');
-                slide.className = 'photo-slide';
-                if (i === 0) slide.className += ' active';
-                
-                var img = document.createElement('img');
-                img.src = API_BASE + '/photos/' + photosList[i];
-                img.alt = 'Photo ' + (i + 1);
-                
-                slide.appendChild(img);
-                container.appendChild(slide);
+                var activeClass = i === 0 ? ' active' : '';
+                html += '<div class="photo-slide' + activeClass + '">' +
+                    '<img src="' + API_BASE + '/photos/' + photosList[i] + '" alt="Photo ' + (i + 1) + '">' +
+                '</div>';
             }
             
+            // Add counter
+            html += '<div class="photo-counter" id="photoCounter">1/' + photosList.length + '</div>';
+            
+            // Add controls
+            html += '<div class="photo-controls">' +
+                '<button class="photo-btn" onclick="previousPhoto()">◀</button>' +
+                '<button class="photo-btn" onclick="togglePhotoSlideshow()" id="photoPlayBtn">⏸</button>' +
+                '<button class="photo-btn" onclick="nextPhotoManual()">▶</button>' +
+            '</div>';
+            
+            // Add dots (only if 10 or fewer photos)
+            if (photosList.length <= 10) {
+                html += '<div class="photo-dots">';
+                for (var j = 0; j < photosList.length; j++) {
+                    var dotActive = j === 0 ? ' active' : '';
+                    html += '<div class="photo-dot' + dotActive + '" onclick="goToPhoto(' + j + ')"></div>';
+                }
+                html += '</div>';
+            }
+            
+            container.innerHTML = html;
+            
+            // Start auto-slideshow
             if (photosList.length > 1) {
-                setInterval(nextPhoto, REFRESH_INTERVALS.photos);
+                startPhotoSlideshow();
             }
         }
 
-        function nextPhoto() {
-            var slides = document.querySelectorAll('#photoContainer .photo-slide');
-            if (slides.length === 0) return;
+        function showPhotoSlide(index) {
+            var slides = document.querySelectorAll('.photo-slide');
+            var dots = document.querySelectorAll('.photo-dot');
             
-            slides[currentPhotoIndex].className = 'photo-slide';
-            currentPhotoIndex = (currentPhotoIndex + 1) % slides.length;
-            slides[currentPhotoIndex].className = 'photo-slide active';
+            for (var i = 0; i < slides.length; i++) {
+                slides[i].classList.remove('active');
+                if (dots[i]) dots[i].classList.remove('active');
+            }
+            
+            if (slides[index]) {
+                slides[index].classList.add('active');
+                if (dots[index]) dots[index].classList.add('active');
+            }
+            
+            var counter = document.getElementById('photoCounter');
+            if (counter) {
+                counter.textContent = (index + 1) + '/' + photosList.length;
+            }
+            
+            currentPhotoIndex = index;
+        }
+
+        function nextPhoto() {
+            if (photosList.length === 0) return;
+            var nextIndex = (currentPhotoIndex + 1) % photosList.length;
+            showPhotoSlide(nextIndex);
+        }
+
+        function nextPhotoManual() {
+            nextPhoto();
+        }
+
+        function previousPhoto() {
+            if (photosList.length === 0) return;
+            var prevIndex = (currentPhotoIndex - 1 + photosList.length) % photosList.length;
+            showPhotoSlide(prevIndex);
+        }
+
+        function goToPhoto(index) {
+            showPhotoSlide(index);
+        }
+
+        function startPhotoSlideshow() {
+            if (photoTimer) clearInterval(photoTimer);
+            photoTimer = setInterval(nextPhoto, REFRESH_INTERVALS.photos);
+        }
+
+        function stopPhotoSlideshow() {
+            if (photoTimer) {
+                clearInterval(photoTimer);
+                photoTimer = null;
+            }
+        }
+
+        function togglePhotoSlideshow() {
+            var btn = document.getElementById('photoPlayBtn');
+            if (photoTimer) {
+                stopPhotoSlideshow();
+                if (btn) btn.textContent = '▶';
+            } else {
+                startPhotoSlideshow();
+                if (btn) btn.textContent = '⏸';
+            }
         }
 
         // ========== Carousel Management ==========
