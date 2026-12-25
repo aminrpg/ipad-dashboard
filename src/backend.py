@@ -14,6 +14,7 @@ from urllib.parse import urlparse, parse_qs
 from datetime import datetime
 
 PORT = 8888
+VERSION = "1.0.6"  # نسخه سرور
 
 class DashboardHandler(http.server.SimpleHTTPRequestHandler):
     
@@ -41,6 +42,8 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
             self.handle_services()
         elif path == '/api/photos':
             self.handle_photos()
+        elif path == '/api/version':
+            self.handle_version()
         else:
             # Serve static files
             super().do_GET()
@@ -175,6 +178,10 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
             self.send_json({'photos': photo_urls, 'count': len(photo_urls)})
         except Exception as e:
             self.send_json({'status': 'error', 'message': str(e)}, 500)
+    
+    def handle_version(self):
+        """Return server version"""
+        self.send_json({'version': VERSION})
     
     def send_json(self, data, status=200):
         """Send JSON response"""
