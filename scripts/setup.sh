@@ -3,7 +3,7 @@
 
 set -e
 
-REPO_URL="https://raw.githubusercontent.com/YOUR_USERNAME/ipad-dashboard/main"
+REPO_URL="https://raw.githubusercontent.com/aminrpg/ipad-dashboard/main"
 INSTALL_DIR="$HOME/ipad_dashboard"
 
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
