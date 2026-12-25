@@ -241,7 +241,7 @@
             color: var(--text-primary);
         }
 
-        /* ========== Weather Card (Compact) ========== */
+        /* ========== Weather Card (Enhanced) ========== */
         .weather-main {
             display: -webkit-box;
             display: -webkit-flex;
@@ -252,7 +252,7 @@
             -webkit-box-align: start;
             -webkit-align-items: flex-start;
             align-items: flex-start;
-            margin-bottom: 16px;
+            margin-bottom: 20px;
             position: relative;
             z-index: 1;
         }
@@ -264,47 +264,134 @@
         }
 
         .temp-value {
-            font-size: 54px;
+            font-size: 72px;
             font-weight: 700;
             line-height: 1;
-            margin-bottom: 6px;
+            margin-bottom: 8px;
+            background: var(--gradient-accent);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
         }
 
         .temp-desc {
-            font-size: 14px;
+            font-size: 18px;
             color: var(--text-secondary);
-            margin-bottom: 4px;
+            margin-bottom: 6px;
+            font-weight: 500;
         }
 
         .temp-location {
-            font-size: 13px;
+            font-size: 15px;
             color: var(--text-tertiary);
         }
 
         .weather-visual {
             text-align: center;
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
+            -webkit-box-orient: vertical;
+            -webkit-box-direction: normal;
+            -webkit-flex-direction: column;
+            flex-direction: column;
+            -webkit-box-align: center;
+            -webkit-align-items: center;
+            align-items: center;
+            gap: 12px;
         }
 
         .weather-icon-large {
-            font-size: 64px;
-            margin-bottom: 8px;
-            filter: drop-shadow(0 4px 12px rgba(94, 106, 210, 0.3));
+            font-size: 80px;
+            filter: drop-shadow(0 4px 16px rgba(94, 106, 210, 0.4));
         }
 
         .aqi-badge {
             display: inline-block;
-            padding: 6px 12px;
-            border-radius: 16px;
-            font-size: 11px;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
             font-weight: 600;
             color: #000;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
         }
 
-        /* ========== Sun Position Arc (Compact) ========== */
+        /* ========== Sun Position Arc (Enhanced) ========== */
         .sun-position {
-            margin: 16px 0;
+            margin: 20px 0;
             position: relative;
             z-index: 1;
+        }
+
+        .sun-arc-container {
+            height: 60px;
+            position: relative;
+            margin-bottom: 12px;
+        }
+
+        .sun-arc-bg {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, 
+                rgba(251, 146, 60, 0.3) 0%, 
+                rgba(251, 191, 36, 0.5) 50%, 
+                rgba(251, 146, 60, 0.3) 100%);
+            border-radius: 2px;
+        }
+
+        .sun-arc-bg::before {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 100%;
+            background: linear-gradient(90deg,
+                transparent 0%,
+                rgba(251, 191, 36, 0.3) 50%,
+                transparent 100%);
+            border-radius: 2px;
+        }
+
+        .sun-indicator {
+            position: absolute;
+            bottom: -8px;
+            font-size: 32px;
+            -webkit-transform: translateX(-50%);
+            transform: translateX(-50%);
+            filter: drop-shadow(0 2px 8px rgba(251, 191, 36, 0.6));
+            transition: left 1s ease;
+            animation: sunGlow 2s ease-in-out infinite;
+        }
+
+        @keyframes sunGlow {
+            0%, 100% { filter: drop-shadow(0 2px 8px rgba(251, 191, 36, 0.6)); }
+            50% { filter: drop-shadow(0 2px 12px rgba(251, 191, 36, 0.9)); }
+        }
+
+        .sun-times {
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
+            -webkit-box-pack: justify;
+            -webkit-justify-content: space-between;
+            justify-content: space-between;
+            font-size: 15px;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .sun-times span {
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
+            -webkit-box-align: center;
+            -webkit-align-items: center;
+            align-items: center;
+            gap: 4px;
         }
 
         .sun-arc-container {
