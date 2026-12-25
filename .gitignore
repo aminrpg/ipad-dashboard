@@ -1,0 +1,35 @@
+# Directories
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+*.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project specific
+photos/*
+!photos/.gitkeep
+psn_config.json
+ps5_config.json
+*.backup
+*.old
+
+# Temporary
+*.tmp
+.cache/

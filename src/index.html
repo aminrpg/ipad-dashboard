@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="format-detection" content="telephone=no">
+    <title>داشبورد خانگی</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        body {
+            font-family: 'Vazirmatn', 'Iranian Sans', Tahoma, Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            overflow: hidden;
+            height: 100vh;
+            direction: rtl;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        
+        .container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            padding: 10px;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 15px;
+        }
+        
+        .time {
+            font-size: 56px;
+            font-weight: bold;
+            text-shadow: 2px 2px 10px rgba(0,0,0,0.3);
+        }
+        
+        .date {
+            font-size: 18px;
+            margin-top: 5px;
+            opacity: 0.9;
+        }
+        
+        .grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            flex: 1;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        
+        .card {
+            background: rgba(255,255,255,0.15);
+            border-radius: 15px;
+            padding: 15px;
+            border: 1px solid rgba(255,255,255,0.2);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+            flex: 1 1 calc(50% - 10px);
+            min-width: 200px;
+        }
+        
+        .card-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .card-content {
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        
+        .weather-icon {
+            font-size: 42px;
+            text-align: center;
+            margin: 8px 0;
+        }
+        
+        .temp {
+            font-size: 36px;
+            font-weight: bold;
+            text-align: center;
+        }
+        
+        .status-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-left: 6px;
+        }
+        
+        .status-online {
+            background: #4ade80;
+            box-shadow: 0 0 8px #4ade80;
+        }
+        
+        .status-offline {
+            background: #ef4444;
+            box-shadow: 0 0 8px #ef4444;
+        }
+        
+        .service-list {
+            list-style: none;
+        }
+        
+        .service-item {
+            padding: 6px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+        }
+        
+        .service-item:last-child {
+            border-bottom: none;
+        }
+        
+        .metric {
+            display: flex;
+            justify-content: space-between;
+            margin: 8px 0;
+            font-size: 13px;
+        }
+        
+        .metric-label {
+            opacity: 0.8;
+        }
+        
+        .metric-value {
+            font-weight: bold;
+        }
+        
+        .slideshow {
+            width: 100%;
+            height: 280px;
+            border-radius: 12px;
+            object-fit: contain;
+            background: rgba(0, 0, 0, 0.1);
+        }
+        
+        .ps5-content {
+            text-align: center;
+            padding: 10px 0;
+        }
+        
+        .full-width {
+            flex: 1 1 100%;
+        }
+        
+        .loading {
+            opacity: 0.6;
+            font-style: italic;
+        }
+        
+        .error {
+            color: #fca5a5;
+            font-size: 12px;
+        }
+        
+        .footer {
+            text-align: center;
+            padding: 8px;
+            font-size: 11px;
+            opacity: 0.7;
+        }
+        
+        @media (max-width: 600px) {
+            .card {
+                flex: 1 1 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="time" id="time">--:--:--</div>
+            <div class="date" id="date">در حال بارگذاری...</div>
+        </div>
+        
+        <div class="grid">
+            <!-- Weather Card -->
+            <div class="card">
+                <div class="card-title">🌤️ آب و هوای تهران</div>
+                <div class="card-content">
+                    <div class="weather-icon" id="weatherIcon">☀️</div>
+                    <div class="temp" id="temp">--°C</div>
+                    <div id="weatherDesc" style="text-align: center; margin-top: 8px; font-size: 13px;">در حال دریافت...</div>
+                </div>
+            </div>
+            
+            <!-- Raspberry Pi Status -->
+            <div class="card">
+                <div class="card-title">
+                    🖥️ Raspberry Pi
+                    <span class="status-indicator" id="piStatus"></span>
+                </div>
+                <div class="card-content" id="piContent">
+                    <div class="metric">
+                        <span class="metric-label">CPU:</span>
+                        <span class="metric-value" id="piCpu">--</span>
+                    </div>
+                    <div class="metric">
+                        <span class="metric-label">RAM:</span>
+                        <span class="metric-value" id="piRam">--</span>
+                    </div>
+                    <div class="metric">
+                        <span class="metric-label">دما:</span>
+                        <span class="metric-value" id="piTemp">--</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- PS5 Status - Hidden by default, shown when online -->
+            <div class="card" id="ps5Card" style="display: none;">
+                <div class="card-title">
+                    🎮 PlayStation 5
+                    <span class="status-indicator" id="ps5Status"></span>
+                </div>
+                <div class="card-content">
+                    <div class="ps5-content" id="ps5Content">
+                        <div style="font-size: 13px;">در حال بررسی...</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Photo Slideshow -->
+            <div class="card full-width">
+                <div class="card-title">📷 عکس</div>
+                <div class="card-content">
+                    <img class="slideshow" id="slideshow" src="" alt="عکس" style="display: none;">
+                    <div id="slideshowPlaceholder" style="text-align: center; padding: 40px; font-size: 13px;">
+                        عکس‌ها را در پوشه photos قرار دهید
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="footer">
+            نسخه 1.0.4 • آخرین بروزرسانی: <span id="lastUpdate">--</span>
+        </div>
+    </div>
+
+    <script>
+        // Configuration - CHANGE THESE TO MATCH YOUR SETUP
+        var API_BASE = window.location.origin; // Uses same server
+        var UPDATE_INTERVAL = 30000; // 30 seconds
+        var SLIDE_INTERVAL = 10000; // 10 seconds
+        
+        var currentPhotoIndex = 0;
+        var photos = [];
+        
+        // Polyfills for old iOS
+        if (!String.prototype.includes) {
+            String.prototype.includes = function(search, start) {
+                if (typeof start !== 'number') start = 0;
+                return this.indexOf(search, start) !== -1;
+            };
+        }
+        
+        // Update time and date
+        function updateDateTime() {
+            var now = new Date();
+            var h = now.getHours();
+            var m = now.getMinutes();
+            var s = now.getSeconds();
+            
+            var timeStr = (h < 10 ? '0' : '') + h + ':' + 
+                         (m < 10 ? '0' : '') + m + ':' + 
+                         (s < 10 ? '0' : '') + s;
+            
+            var days = ['یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنج‌شنبه', 'جمعه', 'شنبه'];
+            var months = ['ژانویه', 'فوریه', 'مارس', 'آوریل', 'می', 'ژوئن', 
+                         'ژوئیه', 'اوت', 'سپتامبر', 'اکتبر', 'نوامبر', 'دسامبر'];
+            
+            var dateStr = days[now.getDay()] + ' ' + 
+                         now.getDate() + ' ' + 
+                         months[now.getMonth()] + ' ' + 
+                         now.getFullYear();
+            
+            document.getElementById('time').textContent = timeStr;
+            document.getElementById('date').textContent = dateStr;
+        }
+        
+        // Update weather
+        function updateWeather() {
+            var lat = 35.6892;
+            var lon = 51.3890;
+            var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lat + 
+                     '&longitude=' + lon + 
+                     '&current=temperature_2m,weather_code&timezone=Asia/Tehran';
+            
+            fetch(url)
+                .then(function(response) { return response.json(); })
+                .then(function(data) {
+                    var temp = Math.round(data.current.temperature_2m);
+                    var code = data.current.weather_code;
+                    
+                    document.getElementById('temp').textContent = temp + '°C';
+                    
+                    var icons = {
+                        0: '☀️', 1: '🌤️', 2: '⛅', 3: '☁️',
+                        45: '🌫️', 48: '🌫️',
+                        51: '🌦️', 53: '🌦️', 55: '🌧️',
+                        61: '🌧️', 63: '🌧️', 65: '⛈️',
+                        71: '🌨️', 73: '🌨️', 75: '❄️',
+                        80: '🌦️', 81: '🌧️', 82: '⛈️',
+                        95: '⛈️', 96: '⛈️', 99: '⛈️'
+                    };
+                    
+                    var descriptions = {
+                        0: 'آسمان صاف', 1: 'تقریباً صاف', 2: 'نیمه ابری', 3: 'ابری',
+                        45: 'مه‌آلود', 48: 'مه یخ‌زده',
+                        51: 'نم‌نم باران', 53: 'نم‌نم باران متوسط', 55: 'نم‌نم باران شدید',
+                        61: 'بارش خفیف', 63: 'بارش متوسط', 65: 'بارش شدید',
+                        71: 'برف خفیف', 73: 'برف متوسط', 75: 'برف سنگین',
+                        80: 'رگبار خفیف', 81: 'رگبار متوسط', 82: 'رگبار شدید',
+                        95: 'رعد و برق', 96: 'رعد و برق با تگرگ', 99: 'رعد و برق شدید'
+                    };
+                    
+                    document.getElementById('weatherIcon').textContent = icons[code] || '🌤️';
+                    document.getElementById('weatherDesc').textContent = descriptions[code] || 'آب و هوا';
+                })
+                .catch(function(error) {
+                    var elem = document.getElementById('weatherDesc');
+                    elem.textContent = 'خطا در دریافت';
+                    elem.className = 'error';
+                });
+        }
+        
+        // Update Pi status
+        function updatePiStatus() {
+            fetch(API_BASE + '/api/pi-status')
+                .then(function(response) { return response.json(); })
+                .then(function(data) {
+                    if (data.status === 'online') {
+                        document.getElementById('piStatus').className = 'status-indicator status-online';
+                        document.getElementById('piCpu').textContent = data.cpu;
+                        document.getElementById('piRam').textContent = data.memory;
+                        document.getElementById('piTemp').textContent = data.temperature;
+                    } else {
+                        document.getElementById('piStatus').className = 'status-indicator status-offline';
+                        document.getElementById('piCpu').textContent = 'آفلاین';
+                        document.getElementById('piRam').textContent = '--';
+                        document.getElementById('piTemp').textContent = '--';
+                    }
+                })
+                .catch(function(error) {
+                    document.getElementById('piStatus').className = 'status-indicator status-offline';
+                    document.getElementById('piCpu').textContent = 'خطا';
+                });
+        }
+        
+        // Update PS5 status - only show card when online
+        function updatePS5Status() {
+            fetch(API_BASE + '/api/ps5-status')
+                .then(function(response) { return response.json(); })
+                .then(function(data) {
+                    var ps5Card = document.getElementById('ps5Card');
+                    var contentElem = document.getElementById('ps5Content');
+                    var statusElem = document.getElementById('ps5Status');
+                    
+                    if (data.status === 'online') {
+                        // آنلاین - نمایش کارت
+                        ps5Card.style.display = 'block';
+                        statusElem.className = 'status-indicator status-online';
+                        contentElem.innerHTML = '<div style="font-size: 13px;">آنلاین<br>' + 
+                                              '<small style="opacity: 0.8;">' + (data.game || 'در حال بازی') + '</small></div>';
+                    } else {
+                        // آفلاین یا پیدا نشد - مخفی کردن کارت
+                        ps5Card.style.display = 'none';
+                    }
+                })
+                .catch(function(error) {
+                    // خطا - مخفی کردن کارت
+                    document.getElementById('ps5Card').style.display = 'none';
+                });
+        }
+        
+        // Services removed - not needed anymore
+        
+        // Load photos
+        function loadPhotos() {
+            fetch(API_BASE + '/api/photos')
+                .then(function(response) { return response.json(); })
+                .then(function(data) {
+                    photos = data.photos || [];
+                    if (photos.length > 0) {
+                        document.getElementById('slideshow').style.display = 'block';
+                        document.getElementById('slideshowPlaceholder').style.display = 'none';
+                        nextPhoto();
+                    }
+                })
+                .catch(function(error) {
+                    console.log('No photos found');
+                });
+        }
+        
+        // Next photo in slideshow
+        function nextPhoto() {
+            if (photos.length === 0) return;
+            
+            currentPhotoIndex = (currentPhotoIndex + 1) % photos.length;
+            document.getElementById('slideshow').src = photos[currentPhotoIndex];
+        }
+        
+        // Update last update time
+        function updateLastUpdateTime() {
+            var now = new Date();
+            var h = now.getHours();
+            var m = now.getMinutes();
+            var timeStr = (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+            document.getElementById('lastUpdate').textContent = timeStr;
+        }
+        
+        // Main update function
+        function updateAll() {
+            updateDateTime();
+            updateWeather();
+            updatePiStatus();
+            updatePS5Status();
+            updateLastUpdateTime();
+        }
+        
+        // Initialize when page loads
+        window.onload = function() {
+            updateAll();
+            loadPhotos();
+            
+            // Update time every second
+            setInterval(updateDateTime, 1000);
+            
+            // Update data periodically
+            setInterval(updateAll, UPDATE_INTERVAL);
+            
+            // Photo slideshow
+            setInterval(function() {
+                if (photos.length > 0) nextPhoto();
+            }, SLIDE_INTERVAL);
+            
+            // Prevent iOS from sleeping (keep alive)
+            setInterval(function() {
+                window.location.hash = 'awake';
+                window.location.hash = '';
+            }, 25000);
+        };
+    </script>
+</body>
+</html>

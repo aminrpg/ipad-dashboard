@@ -1,0 +1,12 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=iPad Dashboard
+Comment=Home Dashboard for iPad Mini 2
+Exec=/usr/bin/python3 /home/pi/ipad_dashboard/backend.py
+Path=/home/pi/ipad_dashboard
+Icon=web-browser
+Terminal=false
+Categories=Network;WebBrowser;
+StartupNotify=false
+X-GNOME-Autostart-enabled=true
