@@ -74,6 +74,7 @@
             -webkit-box-direction: normal;
             -webkit-flex-direction: column;
             flex-direction: column;
+            position: relative;
         }
 
         /* ========== Header ========== */
@@ -132,10 +133,10 @@
         /* ========== Analog Clock Widget ========== */
         .clock-widget {
             position: absolute;
-            top: 16px;
+            top: 60px;
             left: 20px;
             width: 180px;
-            height: 180px;
+            height: 200px;
             z-index: 100;
         }
 
@@ -253,19 +254,23 @@
             -webkit-box-direction: normal;
             -webkit-flex-direction: column;
             flex-direction: column;
-            gap: 16px;
+            gap: 20px;
             -webkit-box-flex: 1;
             -webkit-flex: 1;
             flex: 1;
             min-height: 0;
+            -webkit-box-pack: justify;
+            -webkit-justify-content: space-between;
+            justify-content: space-between;
         }
 
         /* Row 1: Clock already positioned absolutely, carousel takes full width */
         .carousel-row {
             -webkit-box-flex: 1;
-            -webkit-flex: 1;
-            flex: 1;
-            min-height: 0;
+            -webkit-flex: 1 1 auto;
+            flex: 1 1 auto;
+            min-height: 200px;
+            max-height: calc(100vh - 280px - 60px);
             margin-left: 200px; /* Space for clock on left */
         }
 
