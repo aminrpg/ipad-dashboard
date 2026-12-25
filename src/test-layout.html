@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=1024, initial-scale=1.0">
+<style>
+body { margin: 0; padding: 20px; font-family: sans-serif; background: #111; color: white; }
+.container { max-width: 1024px; height: 768px; border: 2px solid lime; margin: 0 auto; display: flex; flex-direction: column; }
+.header { height: 50px; background: rgba(255,0,0,0.2); }
+.clock { height: 120px; background: rgba(0,255,0,0.2); text-align: center; }
+.main { flex: 1; display: flex; gap: 16px; min-height: 0; }
+.weather { flex: 0 0 48%; background: rgba(0,0,255,0.2); border: 1px solid blue; }
+.carousel { flex: 1; background: rgba(255,255,0,0.2); border: 1px solid yellow; position: relative; }
+.info { position: absolute; bottom: 10px; left: 10px; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">Header (50px)</div>
+  <div class="clock">Clock (120px)</div>
+  <div class="main">
+    <div class="weather">
+      <h3>Weather (48% width)</h3>
+      <p>Fixed, always visible</p>
+    </div>
+    <div class="carousel">
+      <h3>Carousel (52% width)</h3>
+      <p>Auto-sliding widgets</p>
+      <div class="info">Container: 1024x768 | No scroll needed</div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
