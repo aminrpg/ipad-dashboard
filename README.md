@@ -50,11 +50,24 @@
 
 ```bash
 wget https://github.com/aminrpg/ipad-dashboard/releases/latest/download/ipad-dashboard.tar.gz
-tar xzf ipad-dashboard.tar.gz
-cd ipad_dashboard
 ```
 
-### 2. نصب Dependencies (اختیاری)
+### 2. استخراج
+
+```bash
+# ایجاد پوشه و استخراج
+mkdir ipad-dashboard
+tar xzf ipad-dashboard.tar.gz -C ipad-dashboard
+cd ipad-dashboard
+```
+
+یا اگر می‌خواهید در پوشه فعلی استخراج شود:
+
+```bash
+tar xzf ipad-dashboard.tar.gz
+```
+
+### 3. نصب Dependencies (اختیاری)
 
 ```bash
 # روش 1: System packages (پیشنهادی)
@@ -68,7 +81,7 @@ pip install PSNAWP qrcode[pil]
 pip install --break-system-packages PSNAWP qrcode[pil]
 ```
 
-### 3. اجرا
+### 4. اجرا
 
 ```bash
 cd src
@@ -77,7 +90,7 @@ python3 backend.py
 
 Server روی پورت 8888 اجرا می‌شود.
 
-### 4. دسترسی
+### 5. دسترسی
 
 روی iPad به این آدرس بروید:
 ```
@@ -94,6 +107,15 @@ http://192.168.1.15:8888/index_v2.html
 برای اتصال سریع‌تر:
 ```
 http://[RASPBERRY-PI-IP]:8888/qr
+```
+
+## 🔄 Auto-Update
+
+```bash
+# در پوشه dashboard
+git pull
+cd src
+python3 backend.py
 ```
 
 ## ⚙️ تنظیمات

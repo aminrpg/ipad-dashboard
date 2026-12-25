@@ -2,11 +2,31 @@
 
 ## 🚀 5-Minute Setup
 
-### Step 1: Start the Server
+### Step 1: دانلود
+
 ```bash
-cd /opt/data/cache/scratch/ipad-dashboard-repo/src
-python3 backend.py
+wget https://github.com/aminrpg/ipad-dashboard/releases/latest/download/ipad-dashboard.tar.gz
 ```
+
+### Step 2: استخراج
+
+```bash
+# ایجاد پوشه و استخراج فایل‌ها
+mkdir ipad-dashboard
+tar xzf ipad-dashboard.tar.gz -C ipad-dashboard
+cd ipad-dashboard
+```
+
+یا اگر می‌خواهید در پوشه فعلی استخراج شود:
+
+```bash
+tar xzf ipad-dashboard.tar.gz
+cd ipad-dashboard  # اگر پوشه ساخته شد
+```
+
+**نکته:** فایل tar بدون پوشه wrapper است، پس بهتر است در یک پوشه جدید استخراج شود.
+
+### Step 3: اجرای سرور
 
 You'll see:
 ```
