@@ -1,53 +1,70 @@
-# iPad Dashboard v2.1.0 - No-Scroll Carousel Edition
+# iPad Dashboard v2.1.0 - Modular Widget Edition
 
-Redesigned iPad Mini 2 dashboard with auto-sliding carousel and PS5 conditional display.
+Beautiful modular dashboard for iPad Mini 2 (iOS 12.5.8) with analog clock, weather widgets, and auto-sliding carousel.
 
-## 🎯 Key Features
+## 🎉 What's New in v2.1.0
 
-✅ **No-scroll layout** - Everything fits in 1024×768 viewport  
-✅ **Auto-sliding carousel** - Widgets rotate every 10 seconds  
-✅ **PS5 conditional display** - Only shows when actively playing  
-✅ **PS5 priority positioning** - First slide when active  
-✅ **Smooth transitions** - 0.5s fade effects  
-✅ **iOS 12.5.8 compatible** - ES5 JavaScript only  
-✅ **Dark/light themes** - Persistent theme toggle  
-✅ **Real-time updates** - Live weather, system stats, photos  
+### Analog Clock Widget
+- 180×180px compact widget in top-left corner
+- Circular clock face with hour/minute/second hands
+- Digital time display (HH:MM:SS)
+- Persian Jalali date support
+- Smooth animations with glassmorphism
 
-## 📐 Layout
+### Modular Weather Widgets
+Split into 4 focused, compact widgets:
 
+1. **Temperature Widget (200px)** - Large temp display (48px), weather icon, description, location
+2. **AQI Widget (180px)** - Color-coded air quality badge, PM2.5/PM10 values
+3. **Sun Widget (200px)** - Sunrise/sunset times, mini sun arc, UV index
+4. **Stats Widget (220px)** - 2×2 grid: feels like, humidity, wind, pressure
+
+### New Layout
 ```
-┌─────────────────────────────────────────────────────┐
-│                   Header + Clock                    │
-├──────────────────────┬──────────────────────────────┤
-│  Weather (48%)       │  Carousel (52%)              │
-│  Fixed, Always       │  Auto-rotating:              │
-│  Visible             │  • PS5 (when playing) 🎮     │
-│                      │  • Raspberry Pi 🍓           │
-│                      │  • Photos 📸                 │
-│                      │  ● ● ○ (indicators)          │
-└──────────────────────┴──────────────────────────────┘
-              1024×768 (iPad Mini 2)
+┌────────────────────────────────────────────┐
+│ [Clock Widget]  [Carousel: PS5/Pi/Photos] │
+├────────┬────────┬────────┬────────────────┤
+│  Temp  │  AQI   │  Sun   │     Stats      │
+│ Widget │ Widget │ Widget │   (2×2 grid)   │
+└────────┴────────┴────────┴────────────────┘
+     1024×768 (iPad Mini 2)
 ```
+
+## ✨ Features
+
+✅ **Analog Clock Widget** - Compact, beautiful, with Persian date  
+✅ **4 Weather Widgets** - Temperature, AQI, Sun, Stats  
+✅ **Auto-sliding Carousel** - PS5, Raspberry Pi, Photos (10s rotation)  
+✅ **PS5 Conditional Display** - Shows only when playing  
+✅ **Dark/Light Themes** - Persistent theme toggle  
+✅ **ES5 Compatible** - Works on iOS 12.5.8  
+✅ **Responsive** - Optimized for iPad Mini 2 (1024×768)  
+✅ **Real-time Updates** - Live weather, system stats, photos  
 
 ## 🚀 Quick Start
 
 ```bash
-# 1. Start backend
-cd src
-python3 backend.py
+# Download latest release
+wget https://github.com/aminrpg/ipad-dashboard/releases/download/v2.1.0/ipad-dashboard.tar.gz
 
-# 2. Open on iPad
-# Safari → http://your-server-ip:5000
+# Extract
+mkdir ipad-dashboard
+tar xzf ipad-dashboard.tar.gz -C ipad-dashboard
 
-# 3. Done! Dashboard auto-configures based on PS5 status
+# Start server
+cd ipad-dashboard/scripts
+./start.sh
+
+# Open on iPad
+# Safari → http://[PI-IP]:8888/
 ```
 
 ## 🔄 Carousel Logic
 
-| PS5 Status | Carousel Slides    | First Slide | Dots |
-|------------|-------------------|-------------|------|
-| offline    | Pi, Photos        | Pi 🍓       | ● ○  |
-| online     | Pi, Photos        | Pi 🍓       | ● ○  |
+| PS5 Status | Carousel Slides    | First Slide | Indicators |
+|------------|-------------------|-------------|-----------|
+| offline    | Pi, Photos        | Pi 🍓       | ● ○       |
+| online     | Pi, Photos        | Pi 🍓       | ● ○       |
 | **playing**| **PS5, Pi, Photos**| **PS5 🎮** | **● ○ ○** |
 
 **Dynamic behavior:**
@@ -55,30 +72,32 @@ python3 backend.py
 - Carousel rebuilds automatically when status changes
 - PS5 always appears first when in rotation
 
-## 📂 Files
+## 📂 Project Structure
 
 ```
-ipad-dashboard-repo/
+ipad-dashboard/
 ├── src/
-│   ├── index.html          # Main dashboard (40KB, ES5)
-│   ├── backend.py             # Flask API server
-│   ├── weather_api_v2.py      # Weather data
-│   ├── psn_api.py             # PS5 status
-│   └── photos/                # Photo slideshow
-├── QUICK-START.md             # Get running in 3 steps
-├── REDESIGN-SUMMARY.md        # What changed
-├── TESTING-GUIDE.md           # Test scenarios
-├── IMPLEMENTATION-NOTES.md    # Technical details
-└── README.md                  # This file
+│   ├── index.html          # Main dashboard (ES5, 2500 lines)
+│   ├── backend.py          # Flask API server
+│   ├── weather_api_v2.py   # Weather data fetcher
+│   ├── psn_api.py          # PS5 status checker
+│   └── photos/             # Photo slideshow directory
+├── scripts/
+│   ├── start.sh            # Quick start script
+│   ├── setup.sh            # Full installation
+│   └── install_dependencies.sh
+├── README.md               # This file
+├── CHANGELOG.md            # Version history
+└── QUICK-START.md          # 3-step guide
 ```
 
 ## 🛠️ API Requirements
 
-Backend must provide:
+Backend provides these endpoints:
 
 ```
-GET /api/weather       # Weather data with current, sun, AQI
-GET /api/ps5-status    # { status: 'playing'|'online'|'offline', game, ... }
+GET /api/weather       # Weather data (current, sun, AQI)
+GET /api/ps5-status    # PS5 status (playing/online/offline)
 GET /api/pi-status     # Raspberry Pi system stats
 GET /api/photos        # List of photo filenames
 GET /photos/{file}     # Serve individual photos
@@ -96,50 +115,67 @@ Dashboard automatically detects PS5 activity:
 }
 ```
 
-- `status === 'playing'` → PS5 widget appears as first carousel slide
-- `status !== 'playing'` → PS5 widget hidden, 2-slide rotation only
-- Updates every 30 seconds
+- `status === 'playing'` → PS5 widget appears first in carousel
+- `status !== 'playing'` → PS5 widget hidden
 
-## ⏱️ Update Intervals
+## 📋 Changelog
 
-- Clock: 1 second
-- Carousel: 10 seconds
-- Weather: 5 minutes
-- PS5 Status: 30 seconds
-- Pi Status: 30 seconds
-- Photos: 5 seconds
+### v2.1.0 (Latest - 2026-12-25)
+- ✨ Added analog clock widget with Persian date
+- ✨ Split weather into 4 modular widgets (Temp, AQI, Sun, Stats)
+- 📐 New two-row layout for better space utilization
+- 🎨 Improved visual hierarchy and organization
+- 🔧 Freed ~824×86px for future expansions
 
-## 🎨 Themes
+### v2.0.0 (2026-12-24)
+- 🎨 No-scroll carousel layout
+- 🎮 Conditional PS5 widget (only when playing)
+- 🔄 Auto-sliding carousel every 10 seconds
+- 🌓 Dark/Light theme toggle
+- 📸 Photos with Ken Burns effect + controls
+- 🍓 Enhanced Raspberry Pi stats with progress bars
+- ☀️ Larger sun arc with animations
 
-- **Dark mode** (default): `#08090a` background
-- **Light mode**: `#f7f8f8` background
-- Toggle: Click 🌙/☀️ button
-- Persists: localStorage
+## 🧪 Testing
 
-## 📱 iPad Setup
+```bash
+# 1. Check APIs
+curl http://[PI-IP]:8888/api/weather
+curl http://[PI-IP]:8888/api/ps5-status
+curl http://[PI-IP]:8888/api/pi-status
 
-**Fullscreen mode:**
-1. Open in Safari
-2. Share → Add to Home Screen
-3. Launch from home icon
+# 2. Verify widgets load
+# Open Safari DevTools → Console
+# Should see no errors
 
-**Prevent sleep:**
-Settings → Display & Brightness → Auto-Lock → Never
+# 3. Test carousel
+# PS5 should appear/disappear based on playing status
+# Carousel should auto-advance every 10 seconds
+```
 
-**Kiosk mode:**
-Settings → Accessibility → Guided Access → Enable
+## 📱 iPad Mini 2 Compatibility
 
-## ✅ Verification
+- **Screen:** 1024×768px
+- **iOS:** 12.5.8
+- **Safari:** Legacy WebKit
+- **JavaScript:** ES5 only (no arrow functions, const/let, template literals)
+- **CSS:** Webkit prefixes required
 
-Dashboard works correctly when:
+## 🎨 Customization
 
-- [ ] No scrollbar on iPad Mini 2
-- [ ] Carousel auto-advances every 10 seconds
-- [ ] PS5 appears only when status is "playing"
-- [ ] PS5 is first slide when present
-- [ ] Smooth fade transitions
-- [ ] All APIs respond
-- [ ] Theme toggle works
+Edit `src/index.html`:
+
+```javascript
+// Refresh intervals (milliseconds)
+var REFRESH_INTERVALS = {
+    clock: 1000,          // Clock update
+    weather: 300000,      // Weather refresh (5 min)
+    piStatus: 30000,      // Pi stats (30 sec)
+    ps5Status: 30000,     // PS5 check (30 sec)
+    photos: 5000,         // Photo slideshow (5 sec)
+    carousel: 10000       // Carousel advance (10 sec)
+};
+```
 
 ## 🐛 Troubleshooting
 
@@ -148,79 +184,47 @@ Dashboard works correctly when:
 - Verify `carouselSlides.length > 1`
 
 **PS5 doesn't appear:**
-- Check API: `curl http://server:5000/api/ps5-status`
+- Check API: `curl http://[IP]:8888/api/ps5-status`
 - Verify response has `"status": "playing"`
 - Wait 30 seconds for status check
 
-**Layout scrolls:**
-- Body must have `overflow: hidden`
-- Container must have `height: 100vh`
+**Weather widgets empty:**
+- Check API: `curl http://[IP]:8888/api/weather`
+- Verify response structure matches expected format
+- Check browser console for errors
 
-## 📊 Browser Compatibility
-
-| Browser           | Version    | Status |
-|------------------|------------|--------|
-| Safari iOS       | 12.5.8     | ✅ Full support (target) |
-| Safari iOS       | 13+        | ✅ Full support |
-| Safari macOS     | Any        | ✅ Full support |
-| Chrome Desktop   | Any        | ✅ Full support |
-| Chrome Android   | Any        | ✅ Full support |
-| Firefox          | Any        | ✅ Full support |
-| Edge             | Any        | ✅ Full support |
-
-**ES5 compatibility:** No const, let, arrow functions, template literals, or destructuring used.
-
-## 📈 Performance
-
-- Initial load: < 2 seconds
-- Transition smoothness: 60 FPS
-- Memory usage: Stable over 24+ hours
-- API response time: < 500ms each
-
-## 🔒 Security Note
-
-The innerHTML usage in this dashboard is for rendering API responses from a trusted backend. If exposing to untrusted sources, implement DOMPurify or switch to safe DOM methods.
+**Clock not updating:**
+- Check JavaScript console for errors
+- Verify `updateClock()` is running every second
 
 ## 📚 Documentation
 
+- **[CHANGELOG.md](CHANGELOG.md)** - Complete version history
 - **[QUICK-START.md](QUICK-START.md)** - Get running in 3 steps
-- **[REDESIGN-SUMMARY.md](REDESIGN-SUMMARY.md)** - Architecture changes
-- **[TESTING-GUIDE.md](TESTING-GUIDE.md)** - Comprehensive test scenarios
-- **[IMPLEMENTATION-NOTES.md](IMPLEMENTATION-NOTES.md)** - Technical deep dive
+- **[WIDGET_BREAKDOWN_SUMMARY.md](WIDGET_BREAKDOWN_SUMMARY.md)** - Widget architecture
+
+## 🔒 Security Note
+
+This dashboard uses `innerHTML` for rendering API responses from a trusted local backend. If exposing to untrusted sources, implement DOMPurify or switch to safe DOM methods.
 
 ## 🎯 Design Goals Achieved
 
-✅ **No vertical scrolling** on 1024×768 viewport  
-✅ **Auto-sliding carousel** with configurable intervals  
-✅ **PS5 conditional logic** - shows only when playing  
-✅ **Dynamic priority** - PS5 first when active  
-✅ **Smooth transitions** - GPU-accelerated opacity  
-✅ **ES5 compatible** - Works on iOS 12.5.8  
-✅ **Responsive layout** - Two-column grid  
-✅ **Interactive controls** - Clickable carousel dots  
-✅ **Theme support** - Dark/light modes  
+✅ **Modular widgets** - Easy to maintain and extend  
+✅ **No vertical scrolling** - Fits 1024×768 viewport  
+✅ **Auto-sliding carousel** - Configurable intervals  
+✅ **PS5 conditional logic** - Shows only when playing  
+✅ **ES5 compatibility** - Works on iOS 12.5.8  
+✅ **Responsive design** - Adapts to iPad Mini 2  
+✅ **Glassmorphism UI** - Modern, beautiful styling  
 ✅ **Real-time data** - Live updates via fetch API  
 
-## 📝 Change Log
+## 📊 Technical Stack
 
-**v2.1.0** (Current)
-- Redesigned for no-scroll layout
-- Added auto-sliding carousel with 10s intervals
-- Implemented PS5 conditional display logic
-- PS5 now first slide when playing
-- Reduced component sizes to fit 768px height
-- Added carousel indicator dots
-- Added smooth fade transitions
-- Maintained ES5 compatibility
-
-**v1.0.0** (Original)
-- Vertical scrolling layout
-- Static widget grid
-- All widgets always visible
-
-## 🤝 Contributing
-
-This dashboard is designed for personal use on an iPad Mini 2 running iOS 12.5.8.
+- **Frontend:** HTML5, CSS3 (ES5 JavaScript)
+- **Backend:** Python 3 + Flask
+- **APIs:** Weather, PS5 (PSN), Raspberry Pi system
+- **Target:** iPad Mini 2 (1024×768, iOS 12.5.8)
+- **Styling:** Glassmorphism, CSS Grid, Flexbox
 
 ## 📄 License
 
@@ -230,4 +234,7 @@ MIT License - Use freely for personal or commercial projects.
 
 **Built for iPad Mini 2 • iOS 12.5.8 • 1024×768 • ES5 JavaScript**
 
-For questions or issues, see [TROUBLESHOOTING section in QUICK-START.md](QUICK-START.md#🐛-troubleshooting)
+**Repository:** https://github.com/aminrpg/ipad-dashboard  
+**Latest Release:** https://github.com/aminrpg/ipad-dashboard/releases/tag/v2.1.0
+
+For questions or issues, see troubleshooting section above.
