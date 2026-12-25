@@ -1203,33 +1203,6 @@
                     '<span>UV ' + sun.uv_index.toFixed(1) + '</span>' +
                     '<span>🌇 ' + formatTime(sun.sunset) + '</span>' +
                 '</div>' +
-            '</div>' +
-            
-            '<div class="weather-stats">' +
-                '<div class="stat-item">' +
-                    '<div class="stat-label">احساس دما</div>' +
-                    '<div class="stat-value">' + Math.round(current.feels_like) + '°C</div>' +
-                '</div>' +
-                '<div class="stat-item">' +
-                    '<div class="stat-label">رطوبت</div>' +
-                    '<div class="stat-value">' + current.humidity + '%</div>' +
-                '</div>' +
-                '<div class="stat-item">' +
-                    '<div class="stat-label">باد</div>' +
-                    '<div class="stat-value">' + current.wind_speed.toFixed(1) + ' m/s</div>' +
-                '</div>' +
-                '<div class="stat-item">' +
-                    '<div class="stat-label">فشار</div>' +
-                    '<div class="stat-value">' + Math.round(current.pressure) + ' hPa</div>' +
-                '</div>' +
-                '<div class="stat-item">' +
-                    '<div class="stat-label">PM2.5</div>' +
-                    '<div class="stat-value">' + aqi.pm25.toFixed(1) + '</div>' +
-                '</div>' +
-                '<div class="stat-item">' +
-                    '<div class="stat-label">PM10</div>' +
-                    '<div class="stat-value">' + aqi.pm10.toFixed(1) + '</div>' +
-                '</div>' +
             '</div>';
 
             document.getElementById('weatherContent').innerHTML = html;
