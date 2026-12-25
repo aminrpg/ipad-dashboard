@@ -6,7 +6,7 @@ echo "====================================="
 
 # Configuration
 PI_USER="pi"
-PI_HOST="192.168.1.15"
+PI_HOST="192.168.1.1"
 REMOTE_DIR="ipad_dashboard"
 LOCAL_DIR="$(cd "$(dirname "$0")" && pwd)"
 
