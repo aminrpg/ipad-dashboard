@@ -609,20 +609,145 @@
             border-radius: 4px;
         }
 
-        /* ========== Status Cards (For Carousel) ========== */
-        .status-info {
-            position: relative;
-            z-index: 1;
+        /* ========== Raspberry Pi Status (Enhanced) ========== */
+        .pi-status-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
         }
 
-        .status-row {
+        .pi-info-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 12px;
             display: -webkit-box;
             display: -webkit-flex;
             display: flex;
-            -webkit-box-pack: justify;
-            -webkit-justify-content: space-between;
-            justify-content: space-between;
             -webkit-box-align: center;
+            -webkit-align-items: center;
+            align-items: center;
+            gap: 12px;
+            transition: all 0.3s ease;
+        }
+
+        [data-theme="light"] .pi-info-card {
+            background: rgba(0, 0, 0, 0.02);
+            border-color: rgba(0, 0, 0, 0.06);
+        }
+
+        .pi-info-card:hover {
+            background: rgba(94, 106, 210, 0.1);
+            border-color: rgba(94, 106, 210, 0.3);
+            transform: translateY(-2px);
+        }
+
+        .pi-card-icon {
+            font-size: 24px;
+            line-height: 1;
+        }
+
+        .pi-card-content {
+            -webkit-box-flex: 1;
+            -webkit-flex: 1;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .pi-card-label {
+            font-size: 11px;
+            color: var(--text-tertiary);
+            margin-bottom: 4px;
+        }
+
+        .pi-card-value {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-primary);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .pi-metric-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 12px;
+            transition: all 0.3s ease;
+        }
+
+        [data-theme="light"] .pi-metric-card {
+            background: rgba(0, 0, 0, 0.02);
+            border-color: rgba(0, 0, 0, 0.06);
+        }
+
+        .pi-metric-card:hover {
+            background: rgba(94, 106, 210, 0.1);
+            border-color: rgba(94, 106, 210, 0.3);
+            transform: translateY(-2px);
+        }
+
+        .pi-metric-header {
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
+            -webkit-box-align: center;
+            -webkit-align-items: center;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .pi-metric-icon {
+            font-size: 18px;
+            margin-right: 8px;
+        }
+
+        .pi-metric-label {
+            font-size: 12px;
+            color: var(--text-tertiary);
+            -webkit-box-flex: 1;
+            -webkit-flex: 1;
+            flex: 1;
+        }
+
+        .pi-metric-value {
+            font-size: 16px;
+            font-weight: 700;
+        }
+
+        .pi-progress-bar {
+            height: 6px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        [data-theme="light"] .pi-progress-bar {
+            background: rgba(0, 0, 0, 0.05);
+        }
+
+        .pi-progress-fill {
+            height: 100%;
+            transition: width 0.5s ease;
+            border-radius: 3px;
+        }
+
+        .pi-offline {
+            text-align: center;
+            padding: 32px 16px;
+        }
+
+        .pi-offline-icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+
+        .pi-offline-text {
+            font-size: 16px;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
             -webkit-align-items: center;
             align-items: center;
             padding: 14px 0;
@@ -1154,45 +1279,100 @@
                 '<span class="status-indicator status-online"></span>' :
                 '<span class="status-indicator status-offline"></span>';
             
-            var html = '<div class="status-info">';
+            var html = '<div class="pi-status-grid">';
             
             if (status === 'online') {
-                html += '<div class="status-row">' +
-                    '<span class="status-label">وضعیت</span>' +
-                    '<span class="status-value">' + statusDot + 'آنلاین</span>' +
-                '</div>';
-                
-                if (data.cpu_temp) {
-                    html += '<div class="status-row">' +
-                        '<span class="status-label">دمای CPU</span>' +
-                        '<span class="status-value">' + data.cpu_temp + '°C</span>' +
+                // Hostname & Uptime
+                if (data.hostname) {
+                    html += '<div class="pi-info-card">' +
+                        '<div class="pi-card-icon">🖥️</div>' +
+                        '<div class="pi-card-content">' +
+                            '<div class="pi-card-label">Hostname</div>' +
+                            '<div class="pi-card-value">' + data.hostname + '</div>' +
+                        '</div>' +
                     '</div>';
                 }
                 
+                if (data.uptime) {
+                    html += '<div class="pi-info-card">' +
+                        '<div class="pi-card-icon">⏱️</div>' +
+                        '<div class="pi-card-content">' +
+                            '<div class="pi-card-label">Uptime</div>' +
+                            '<div class="pi-card-value">' + data.uptime + '</div>' +
+                        '</div>' +
+                    '</div>';
+                }
+                
+                // CPU with progress bar
                 if (data.cpu_usage !== undefined) {
-                    html += '<div class="status-row">' +
-                        '<span class="status-label">مصرف CPU</span>' +
-                        '<span class="status-value">' + data.cpu_usage + '%</span>' +
+                    var cpuValue = parseFloat(data.cpu_usage);
+                    var cpuColor = cpuValue > 80 ? '#ff5757' : cpuValue > 60 ? '#fbbf24' : '#00d26a';
+                    html += '<div class="pi-metric-card">' +
+                        '<div class="pi-metric-header">' +
+                            '<span class="pi-metric-icon">⚡</span>' +
+                            '<span class="pi-metric-label">CPU</span>' +
+                            '<span class="pi-metric-value" style="color: ' + cpuColor + '">' + cpuValue.toFixed(1) + '%</span>' +
+                        '</div>' +
+                        '<div class="pi-progress-bar">' +
+                            '<div class="pi-progress-fill" style="width: ' + cpuValue + '%; background: ' + cpuColor + '"></div>' +
+                        '</div>' +
                     '</div>';
                 }
                 
+                // RAM with progress bar
                 if (data.memory_usage) {
-                    html += '<div class="status-row">' +
-                        '<span class="status-label">مصرف RAM</span>' +
-                        '<span class="status-value">' + data.memory_usage + '</span>' +
+                    var memMatch = data.memory_usage.match(/(\d+(\.\d+)?)/);
+                    var memValue = memMatch ? parseFloat(memMatch[1]) : 0;
+                    var memColor = memValue > 80 ? '#ff5757' : memValue > 60 ? '#fbbf24' : '#00d26a';
+                    html += '<div class="pi-metric-card">' +
+                        '<div class="pi-metric-header">' +
+                            '<span class="pi-metric-icon">💾</span>' +
+                            '<span class="pi-metric-label">RAM</span>' +
+                            '<span class="pi-metric-value" style="color: ' + memColor + '">' + data.memory_usage + '</span>' +
+                        '</div>' +
+                        '<div class="pi-progress-bar">' +
+                            '<div class="pi-progress-fill" style="width: ' + memValue + '%; background: ' + memColor + '"></div>' +
+                        '</div>' +
                     '</div>';
                 }
                 
+                // Disk with progress bar
                 if (data.disk_usage) {
-                    html += '<div class="status-row">' +
-                        '<span class="status-label">فضای دیسک</span>' +
-                        '<span class="status-value">' + data.disk_usage + '</span>' +
+                    var diskMatch = data.disk_usage.match(/(\d+(\.\d+)?)/);
+                    var diskValue = diskMatch ? parseFloat(diskMatch[1]) : 0;
+                    var diskColor = diskValue > 80 ? '#ff5757' : diskValue > 60 ? '#fbbf24' : '#00d26a';
+                    html += '<div class="pi-metric-card">' +
+                        '<div class="pi-metric-header">' +
+                            '<span class="pi-metric-icon">💿</span>' +
+                            '<span class="pi-metric-label">Disk</span>' +
+                            '<span class="pi-metric-value" style="color: ' + diskColor + '">' + data.disk_usage + '</span>' +
+                        '</div>' +
+                        '<div class="pi-progress-bar">' +
+                            '<div class="pi-progress-fill" style="width: ' + diskValue + '%; background: ' + diskColor + '"></div>' +
+                        '</div>' +
+                    '</div>';
+                }
+                
+                // Temperature
+                if (data.temperature) {
+                    var tempMatch = data.temperature.match(/(\d+(\.\d+)?)/);
+                    var tempValue = tempMatch ? parseFloat(tempMatch[1]) : 0;
+                    var tempColor = tempValue > 70 ? '#ff5757' : tempValue > 60 ? '#fbbf24' : '#00d26a';
+                    html += '<div class="pi-metric-card">' +
+                        '<div class="pi-metric-header">' +
+                            '<span class="pi-metric-icon">🌡️</span>' +
+                            '<span class="pi-metric-label">Temp</span>' +
+                            '<span class="pi-metric-value" style="color: ' + tempColor + '">' + data.temperature + '</span>' +
+                        '</div>' +
+                        '<div class="pi-progress-bar">' +
+                            '<div class="pi-progress-fill" style="width: ' + (tempValue > 85 ? 100 : (tempValue / 85 * 100)) + '%; background: ' + tempColor + '"></div>' +
+                        '</div>' +
                     '</div>';
                 }
             } else {
-                html += '<div class="status-row">' +
-                    '<span class="status-label">وضعیت</span>' +
-                    '<span class="status-value">' + statusDot + 'آفلاین</span>' +
+                html += '<div class="pi-offline">' +
+                    '<div class="pi-offline-icon">🔴</div>' +
+                    '<div class="pi-offline-text">Raspberry Pi آفلاین است</div>' +
                 '</div>';
             }
             
