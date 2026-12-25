@@ -77,9 +77,9 @@ class PSNAPI:
         }
         
         data = {
-            'npsso_token': self.npsso_token,
-            'grant_type': 'npsso_token',
-            'scope': 'psn:mobile.v2.core psn:clientapp',
+            'code': self.npsso_token,
+            'redirect_uri': 'com.scee.psxandroid.scecompcall://redirect',
+            'grant_type': 'authorization_code',
             'token_format': 'jwt'
         }
         
