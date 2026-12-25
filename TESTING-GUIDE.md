@@ -3,7 +3,7 @@
 ## Quick Test Checklist
 
 ### 1. Visual Layout Test
-Open `src/index_v2.html` on iPad Mini 2 (1024x768) and verify:
+Open `src/index.html` on iPad Mini 2 (1024x768) and verify:
 
 - [ ] No vertical scroll bar appears
 - [ ] Header + Clock + Two-column layout fits in viewport

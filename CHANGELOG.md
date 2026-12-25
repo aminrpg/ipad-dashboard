@@ -61,7 +61,7 @@
 - <10MB memory usage
 
 #### Documentation
-- `index_v2.html` - UI جدید
+- `index.html` - UI جدید
 - `weather_api_v2.py` - Weather API implementation
 - `config.json` - Configuration file
 - `QUICK_START.md` - 5-minute setup guide

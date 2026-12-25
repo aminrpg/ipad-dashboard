@@ -322,7 +322,7 @@ location.reload();
 ```
 ipad-dashboard-repo/
 ├── src/
-│   ├── index_v2.html          ← Main redesigned dashboard (40KB, 1163 lines)
+│   ├── index.html          ← Main redesigned dashboard (40KB, 1163 lines)
 │   ├── backend.py             ← Flask API server
 │   ├── weather_api_v2.py      ← Weather data provider
 │   ├── psn_api.py             ← PS5 status (PSN integration)
@@ -335,7 +335,7 @@ ipad-dashboard-repo/
 
 ## Next Steps for Deployment
 
-1. Upload `index_v2.html` to iPad Mini 2
+1. Upload `index.html` to iPad Mini 2
 2. Ensure backend APIs are running and accessible
 3. Test PS5 status API returns correct format
 4. Open dashboard in Safari on iPad

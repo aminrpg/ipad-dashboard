@@ -9,7 +9,7 @@ A modern, production-ready iPad dashboard has been created with dark/light mode 
 ## 📦 Deliverables Summary
 
 ### Core Implementation
-✅ **index_v2.html** (33KB, 969 lines)
+✅ **index.html** (33KB, 969 lines)
    - Single self-contained HTML file
    - Inline CSS (500+ lines) and JavaScript (400+ lines)
    - Production-ready, no build process required
@@ -195,7 +195,7 @@ ipad-dashboard-repo/
 ├── PROJECT_COMPLETE.md     # This file
 ├── config.json             # Configuration
 └── src/
-    ├── index_v2.html       # ⭐ Main dashboard (33KB)
+    ├── index.html       # ⭐ Main dashboard (33KB)
     ├── backend.py          # Python server
     ├── weather_api_v2.py   # Weather API integration
     ├── README_v2.md        # Feature overview
@@ -211,7 +211,7 @@ ipad-dashboard-repo/
 ## 🚀 Next Steps for User
 
 ### Immediate Actions
-1. ✅ Open `src/index_v2.html` in browser to preview
+1. ✅ Open `src/index.html` in browser to preview
 2. ✅ Read `QUICK_START.md` for 5-minute setup
 3. ✅ Deploy to iPad Mini 2 for testing
 
@@ -341,7 +341,7 @@ The iPad Dashboard v2.0.0 is:
 
 **Files to Review**:
 1. `QUICK_START.md` - Start here for setup
-2. `src/index_v2.html` - The dashboard itself
+2. `src/index.html` - The dashboard itself
 3. `FEATURES.md` - Detailed feature list
 4. `TEST_REPORT.md` - Quality assurance results
 

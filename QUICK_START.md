@@ -222,7 +222,7 @@ To update the dashboard:
 # Backup your config
 cp src/config.json src/config.json.backup
 
-# Update index_v2.html with new version
+# Update index.html with new version
 # (copy new file)
 
 # Restart server

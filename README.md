@@ -60,7 +60,7 @@ python3 backend.py
 ```
 ipad-dashboard-repo/
 ├── src/
-│   ├── index_v2.html          # Main dashboard (40KB, ES5)
+│   ├── index.html          # Main dashboard (40KB, ES5)
 │   ├── backend.py             # Flask API server
 │   ├── weather_api_v2.py      # Weather data
 │   ├── psn_api.py             # PS5 status

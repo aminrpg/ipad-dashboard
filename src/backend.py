@@ -51,10 +51,12 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
         elif path == '/qr':
             self.handle_qrcode()
         elif path == '/':
-            # Redirect root to index_v2.html
-            self.send_response(302)
-            self.send_header('Location', '/index_v2.html')
+            # Serve index.html as default
+            self.send_response(200)
+            self.send_header('Content-type', 'text/html; charset=utf-8')
             self.end_headers()
+            with open('index.html', 'rb') as f:
+                self.wfile.write(f.read())
             return
         else:
             # Serve static files

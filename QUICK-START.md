@@ -234,7 +234,7 @@ Your dashboard is working correctly when:
 - `REDESIGN-SUMMARY.md` - What changed from original
 - `TESTING-GUIDE.md` - Comprehensive test scenarios
 - `IMPLEMENTATION-NOTES.md` - Technical deep dive
-- `src/index_v2.html` - Main dashboard file (40KB, 1163 lines)
+- `src/index.html` - Main dashboard file (40KB, 1163 lines)
 
 ---
 

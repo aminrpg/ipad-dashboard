@@ -60,7 +60,7 @@ Successfully redesigned the iPad dashboard from a scrollable layout to a **no-sc
 ## File Changes
 
 **Modified:**
-- `/opt/data/cache/scratch/ipad-dashboard-repo/src/index_v2.html`
+- `/opt/data/cache/scratch/ipad-dashboard-repo/src/index.html`
   - From: 984 lines, 33KB
   - To: 1163 lines, 40KB
 

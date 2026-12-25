@@ -70,7 +70,7 @@ Modern dark/light mode dashboard for iPad with weather, system monitoring, and p
 
 ```
 src/
-├── index_v2.html          # Main dashboard (33KB, 969 lines)
+├── index.html          # Main dashboard (33KB, 969 lines)
 ├── backend.py             # Python HTTP server
 ├── weather_api_v2.py      # Weather API with AQI
 ├── config.json            # Configuration

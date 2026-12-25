@@ -233,14 +233,14 @@ curl http://localhost:8888/api/ps5-status
 
 To update the dashboard:
 1. Backup current `config.json` and `ps5_config.json`
-2. Replace `index_v2.html` with new version
+2. Replace `index.html` with new version
 3. Restart server
 4. Force reload on iPad (Cmd+Shift+R or clear cache)
 
 ## Support
 
 **Files:**
-- `index_v2.html` - Main dashboard (969 lines, 33KB)
+- `index.html` - Main dashboard (969 lines, 33KB)
 - `backend.py` - Python server (381 lines)
 - `weather_api_v2.py` - Weather API integration
 - `README_v2.md` - Feature documentation
