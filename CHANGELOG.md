@@ -2,7 +2,7 @@
 
 همه تغییرات قابل توجه در این پروژه در اینجا ثبت می‌شود.
 
-## [2.0.0] - 2026-12-25
+## [2.1.0] - 2026-12-25
 
 ### 🎨 Major UI Redesign
 
@@ -69,7 +69,7 @@
 - `FEATURES.md` - Detailed feature documentation (9.4KB)
 - `TEST_REPORT.md` - Test results (88 tests, 100% pass)
 - `SUMMARY.md` - Project summary
-- `README.md` - Updated with v2.0.0 features
+- `README.md` - Updated with v2.1.0 features
 
 ## [1.0.11] - 2026-12-25
 

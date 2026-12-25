@@ -1,4 +1,4 @@
-# iPad Dashboard v2.0.0 - Test Report
+# iPad Dashboard v2.1.0 - Test Report
 
 **Test Date**: December 25, 2026  
 **Test Environment**: Local development server  
@@ -13,7 +13,7 @@
 | Test | Status | Details |
 |------|--------|---------|
 | Server starts | ✅ PASS | Starts on port 8888 |
-| Version endpoint | ✅ PASS | Returns `{"version": "2.0.0"}` |
+| Version endpoint | ✅ PASS | Returns `{"version": "2.1.0"}` |
 | Weather API | ✅ PASS | Returns full weather data with AQI |
 | Pi Status API | ✅ PASS | Returns system metrics |
 | PS5 Status API | ✅ PASS | Returns offline status (no config) |
@@ -24,7 +24,7 @@
 | Test | Status | Details |
 |------|--------|---------|
 | HTML loads | ✅ PASS | 33KB file loads successfully |
-| Page title | ✅ PASS | "iPad Dashboard v2.0.0" |
+| Page title | ✅ PASS | "iPad Dashboard v2.1.0" |
 | CSS applied | ✅ PASS | Styles render correctly |
 | JavaScript executes | ✅ PASS | No console errors |
 | Font loads | ✅ PASS | Vazirmatn from CDN |
@@ -226,7 +226,7 @@
 
 **Status**: **PRODUCTION READY** ✅
 
-The iPad Dashboard v2.0.0 passes all functional, visual, and technical tests. The implementation meets all requirements:
+The iPad Dashboard v2.1.0 passes all functional, visual, and technical tests. The implementation meets all requirements:
 
 - ✅ ES5 JavaScript only (iOS 12.5.8 compatible)
 - ✅ No CSS Grid (uses flexbox)

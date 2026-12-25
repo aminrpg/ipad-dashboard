@@ -1,4 +1,4 @@
-# Deployment Guide - iPad Dashboard v2.0.0
+# Deployment Guide - iPad Dashboard v2.1.0
 
 ## Quick Start
 
@@ -246,6 +246,6 @@ To update the dashboard:
 - `README_v2.md` - Feature documentation
 - `DEPLOYMENT.md` - This file
 
-**Version:** 2.0.0
+**Version:** 2.1.0
 **Tested on:** iPad Mini 2, iOS 12.5.8
 **Server:** Python 3.7+

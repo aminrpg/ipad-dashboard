@@ -1,4 +1,4 @@
-# iPad Dashboard v2.0.0
+# iPad Dashboard v2.1.0
 
 Modern dark/light mode dashboard for iPad with weather, system monitoring, and photo slideshow.
 
@@ -109,4 +109,4 @@ The dashboard uses `innerHTML` for rendering API responses. In production:
 
 Design inspiration: Linear, Stripe
 Font: Vazirmatn by @rastikerdar
-Version: 2.0.0
+Version: 2.1.0

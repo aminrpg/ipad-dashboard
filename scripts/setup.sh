@@ -6,7 +6,7 @@ set -e
 INSTALL_DIR="$HOME/ipad-dashboard"
 
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-echo "  🚀 iPad Dashboard v2.0.0 Installer"
+echo "  🚀 iPad Dashboard v2.1.0 Installer"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo ""
 

@@ -1,4 +1,4 @@
-# iPad Dashboard v2.0.0 - No-Scroll Carousel Edition
+# iPad Dashboard v2.1.0 - No-Scroll Carousel Edition
 
 Redesigned iPad Mini 2 dashboard with auto-sliding carousel and PS5 conditional display.
 
@@ -203,7 +203,7 @@ The innerHTML usage in this dashboard is for rendering API responses from a trus
 
 ## 📝 Change Log
 
-**v2.0.0** (Current)
+**v2.1.0** (Current)
 - Redesigned for no-scroll layout
 - Added auto-sliding carousel with 10s intervals
 - Implemented PS5 conditional display logic

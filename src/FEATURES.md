@@ -1,4 +1,4 @@
-# iPad Dashboard v2.0.0 - Feature Documentation
+# iPad Dashboard v2.1.0 - Feature Documentation
 
 ## User Interface Features
 
@@ -382,7 +382,7 @@ var REFRESH_INTERVALS = {
 
 ---
 
-**Version**: 2.0.0  
+**Version**: 2.1.0  
 **Last Updated**: December 25, 2026  
 **Lines of Code**: 969 (HTML+CSS+JS)  
 **File Size**: 33KB uncompressed

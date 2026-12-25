@@ -1,4 +1,4 @@
-# iPad Dashboard v2.0.0 - Quick Start Guide
+# iPad Dashboard v2.1.0 - Quick Start Guide
 
 ## 🚀 5-Minute Setup
 
@@ -294,7 +294,7 @@ python3 src/backend.py
 
 ---
 
-**Version**: 2.0.0  
+**Version**: 2.1.0  
 **Setup Time**: ~5 minutes  
 **Difficulty**: Beginner-friendly  
 **Status**: Production ready ✅

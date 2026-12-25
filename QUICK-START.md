@@ -33,7 +33,7 @@ Expected output:
 ### Visual Layout
 ```
 ┌─────────────────────────────────────────────────────┐
-│ iPad Dashboard v2.0.0                          🌙   │ ← Header
+│ iPad Dashboard v2.1.0                          🌙   │ ← Header
 ├─────────────────────────────────────────────────────┤
 │                    12:34:56                         │ ← Clock
 │         Friday, January 5, 2026                     │

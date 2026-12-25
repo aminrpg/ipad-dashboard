@@ -1,4 +1,4 @@
-# iPad Dashboard v2.0.0 - Project Summary
+# iPad Dashboard v2.1.0 - Project Summary
 
 ## 📋 Deliverables
 
@@ -270,7 +270,7 @@ python3 backend.py
 
 **PROJECT COMPLETE** ✅
 
-The iPad Dashboard v2.0.0 is:
+The iPad Dashboard v2.1.0 is:
 - ✅ Fully implemented
 - ✅ Thoroughly tested
 - ✅ Completely documented
@@ -283,7 +283,7 @@ The iPad Dashboard v2.0.0 is:
 ---
 
 **Created**: December 25, 2026
-**Version**: 2.0.0
+**Version**: 2.1.0
 **Lines of Code**: 969 (HTML+CSS+JS)
 **Test Coverage**: 100%
 **Status**: ✅ PRODUCTION READY
