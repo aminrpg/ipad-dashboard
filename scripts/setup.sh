@@ -20,28 +20,23 @@ fi
 echo "✅ Python 3 found"
 
 # Check if already installed
-if [ -d "$INSTALL_DIR" ]; then
-    echo "⚠️  $INSTALL_DIR already exists"
-    read -p "   Remove and reinstall? (y/N): " confirm
-    if [ "$confirm" = "y" ] || [ "$confirm" = "Y" ]; then
-        rm -rf "$INSTALL_DIR"
-        echo "✅ Removed old installation"
-    else
-        echo "❌ Installation cancelled"
-        exit 1
-    fi
+if [ -e "$INSTALL_DIR" ] || [ -L "$INSTALL_DIR" ]; then
+    echo "⚠️  $INSTALL_DIR already exists; leaving it unchanged"
+    echo "❌ Installation cancelled. Choose a different home directory or update the existing installation."
+    exit 1
 fi
 
-# Download latest release
+# Keep each download in a unique, retained directory; never overwrite an existing archive.
 echo "📥 Downloading latest release..."
-cd ~
-wget -q --show-progress https://github.com/aminrpg/ipad-dashboard/releases/latest/download/ipad-dashboard.tar.gz
+DOWNLOAD_DIR=$(mktemp -d "${TMPDIR:-/tmp}/ipad-dashboard-download.XXXXXXXX")
+ARCHIVE="$DOWNLOAD_DIR/ipad-dashboard.tar.gz"
+wget -q --show-progress -O "$ARCHIVE" https://github.com/aminrpg/ipad-dashboard/releases/latest/download/ipad-dashboard.tar.gz
 
 # Extract
 echo "📦 Extracting files..."
-mkdir -p "$INSTALL_DIR"
-tar xzf ipad-dashboard.tar.gz -C "$INSTALL_DIR"
-rm ipad-dashboard.tar.gz
+mkdir "$INSTALL_DIR"
+tar xzf "$ARCHIVE" -C "$INSTALL_DIR"
+echo "📦 Download retained at $ARCHIVE"
 
 cd "$INSTALL_DIR"
 
@@ -70,7 +65,7 @@ echo "   cd $INSTALL_DIR/src"
 echo "   python3 backend.py"
 echo ""
 echo "4️⃣  Open on iPad:"
-echo "   Safari → http://$LOCAL_IP:8888/index_v2.html"
+echo "   Safari → http://$LOCAL_IP:8888/"
 echo "   Share → Add to Home Screen"
 echo ""
 echo "5️⃣  Auto-start (optional):"

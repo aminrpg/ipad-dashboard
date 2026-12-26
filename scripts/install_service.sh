@@ -1,5 +1,6 @@
 #!/bin/bash
 # Install dashboard as a systemd service
+set -e
 
 SERVICE_FILE="/etc/systemd/system/ipad-dashboard.service"
 INSTALL_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -14,8 +15,7 @@ if [ "$EUID" -ne 0 ]; then
 fi
 
 # Get the actual user (not root)
-ACTUAL_USER=${SUDO_USER:-$USER}
-ACTUAL_HOME=$(eval echo ~$ACTUAL_USER)
+ACTUAL_USER=${SUDO_USER:-${USER:-root}}
 # Use current directory as install directory
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 INSTALL_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -27,8 +27,18 @@ if [ ! -d "$INSTALL_DIR" ]; then
     exit 1
 fi
 
-# Create systemd service file
-cat > $SERVICE_FILE << EOF
+# Refuse to overwrite an existing unit, including a symlink.
+if [ -e "$SERVICE_FILE" ] || [ -L "$SERVICE_FILE" ]; then
+    echo "❌ Service file already exists; leaving it unchanged: $SERVICE_FILE"
+    exit 1
+fi
+if [ ! -f "$INSTALL_DIR/src/backend.py" ]; then
+    echo "❌ backend.py not found in $INSTALL_DIR/src"
+    exit 1
+fi
+# Prevent an existing file from being overwritten in a race.
+set -o noclobber
+cat > "$SERVICE_FILE" << EOF
 [Unit]
 Description=iPad Dashboard Server
 After=network.target

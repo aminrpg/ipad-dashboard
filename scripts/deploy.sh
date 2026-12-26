@@ -1,49 +1,30 @@
 #!/bin/bash
-# Script to deploy dashboard to Raspberry Pi
+# Deploy a fresh dashboard installation to a Raspberry Pi.
+set -e
 
-echo "🚀 iPad Dashboard Deployment Script"
-echo "====================================="
-
-# Configuration
 PI_USER="pi"
 PI_HOST="192.168.1.1"
 REMOTE_DIR="ipad-dashboard"
-LOCAL_DIR="$(cd "$(dirname "$0")" && pwd)"
+PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 
-echo ""
-read -p "Enter Raspberry Pi IP address [default: $PI_HOST]: " input_host
-if [ ! -z "$input_host" ]; then
+echo "🚀 iPad Dashboard Deployment Script"
+echo "====================================="
+read -r -p "Enter Raspberry Pi IP address [default: $PI_HOST]: " input_host
+if [ -n "$input_host" ]; then
     PI_HOST="$input_host"
 fi
-
-echo ""
-echo "📦 Copying files to $PI_USER@$PI_HOST:~/$REMOTE_DIR/"
-echo ""
-
-# Create remote directory
-ssh $PI_USER@$PI_HOST "mkdir -p ~/$REMOTE_DIR/photos"
-
-# Copy files
-scp "$LOCAL_DIR/index.html" $PI_USER@$PI_HOST:~/$REMOTE_DIR/
-scp "$LOCAL_DIR/backend.py" $PI_USER@$PI_HOST:~/$REMOTE_DIR/
-scp "$LOCAL_DIR/README.md" $PI_USER@$PI_HOST:~/$REMOTE_DIR/
-scp "$LOCAL_DIR/photos/README.txt" $PI_USER@$PI_HOST:~/$REMOTE_DIR/photos/
-
-# Copy photos if any
-if ls "$LOCAL_DIR/photos/"*.{jpg,jpeg,png,gif} 1> /dev/null 2>&1; then
-    echo "📷 Copying photos..."
-    scp "$LOCAL_DIR/photos/"*.{jpg,jpeg,png,gif} $PI_USER@$PI_HOST:~/$REMOTE_DIR/photos/ 2>/dev/null
+if [[ ! "$PI_HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ ]]; then
+    echo "❌ Invalid host: $PI_HOST" >&2
+    exit 1
 fi
 
-echo ""
+echo "📦 Copying files to $PI_USER@$PI_HOST:~/$REMOTE_DIR/"
+# Never overwrite an existing deployment or its photos/configuration.
+ssh "$PI_USER@$PI_HOST" "if [ -e ~/$REMOTE_DIR ] || [ -L ~/$REMOTE_DIR ]; then echo 'Destination already exists; deployment cancelled' >&2; exit 1; fi; mkdir ~/$REMOTE_DIR"
+scp -r "$PROJECT_DIR/src" "$PROJECT_DIR/scripts" "$PI_USER@$PI_HOST:~/$REMOTE_DIR/"
+scp "$PROJECT_DIR/README.md" "$PROJECT_DIR/config.json" "$PROJECT_DIR/requirements.txt" "$PI_USER@$PI_HOST:~/$REMOTE_DIR/"
+
 echo "✅ Files copied successfully!"
-echo ""
-echo "📋 Next steps:"
-echo "   1. SSH to your Pi: ssh $PI_USER@$PI_HOST"
-echo "   2. Go to dashboard: cd ~/$REMOTE_DIR"
-echo "   3. Run the server: python3 backend.py"
-echo ""
+echo "📋 SSH to your Pi: ssh $PI_USER@$PI_HOST"
+echo "   Start the server: cd ~/$REMOTE_DIR && ./scripts/start.sh"
 echo "🌐 Then open on iPad: http://$PI_HOST:8888/"
-echo ""
-echo "💡 For auto-start on boot, see README.md (systemd section)"
-echo ""

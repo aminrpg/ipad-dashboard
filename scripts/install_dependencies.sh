@@ -12,8 +12,11 @@ if [ "$EUID" -eq 0 ]; then
 fi
 
 echo "1️⃣ Installing system packages (qrcode, PIL)..."
-sudo apt-get update -qq
-sudo apt-get install -y python3-qrcode python3-pil python3-pip
+if ! sudo apt-get update -qq; then
+    echo "❌ Failed to update system package lists"
+    exit 1
+fi
+sudo apt-get install -y python3-qrcode python3-pil python3-pip python3-venv
 
 if [ $? -eq 0 ]; then
     echo "✅ System packages installed"
@@ -34,10 +37,19 @@ else
     echo "⚠️  pip install failed, trying with venv..."
     echo ""
     echo "Creating virtual environment..."
-    python3 -m venv ~/.ipad-dashboard-venv
-    source ~/.ipad-dashboard-venv/bin/activate
-    pip install PSNAWP
-    deactivate
+    VENV="$HOME/.ipad-dashboard-venv"
+    if [ -e "$VENV" ] || [ -L "$VENV" ]; then
+        echo "❌ $VENV already exists; leaving it unchanged"
+        exit 1
+    fi
+    if ! python3 -m venv --system-site-packages "$VENV"; then
+        echo "❌ Failed to create virtual environment"
+        exit 1
+    fi
+    if ! "$VENV/bin/python3" -m pip install PSNAWP; then
+        echo "❌ Failed to install PSNAWP in virtual environment"
+        exit 1
+    fi
     
     echo ""
     echo "✅ PSNAWP installed in virtual environment"

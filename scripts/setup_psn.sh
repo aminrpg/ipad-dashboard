@@ -1,5 +1,6 @@
 #!/bin/bash
 # Setup script for PSN API integration
+PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 
 echo "╔══════════════════════════════════════════════════════════════╗"
 echo "║         🎮 PSN API Setup for iPad Dashboard                 ║"
@@ -56,7 +57,7 @@ echo "🧪 Testing token..."
 echo ""
 
 # Test the token
-python3 psn_api.py "$NPSSO_TOKEN"
+python3 "$PROJECT_DIR/src/psn_api.py" "$NPSSO_TOKEN"
 
 if [ $? -eq 0 ]; then
     echo ""
@@ -85,4 +86,5 @@ else
     echo "❌ Failed to configure PSN API"
     echo "   Check your token and try again"
     echo ""
+    exit 1
 fi
