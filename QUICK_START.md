@@ -1,5 +1,7 @@
 # iPad Dashboard v2.1.0 - Quick Start Guide
 
+> **Historical v2.1 guide — not current instructions.** Use [README.md](README.md) for the local v2.2 checkout. The `latest` release is not established as v2.2, and the update and PS5 instructions below are unsafe or inaccurate for the current source. Do not run the legacy updater or `killall python3`; the default backend cannot detect gameplay.
+
 ## 🚀 5-Minute Setup
 
 ### Step 1: دانلود

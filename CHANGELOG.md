@@ -2,7 +2,9 @@
 
 All notable changes to iPad Dashboard will be documented in this file.
 
-## [2.2.0] - 2026-12-26
+## [2.2.0] - 2026-12-26 (local, unpublished source)
+
+This entry describes the current local source, not a verified published release or updated release asset. Updater and release packaging integration remain pending.
 
 ### Changed
 - Redesigned the landscape layout with a stacked clock and weather sidebar, a titleless photo stage, and persistent Pi and sun cards.

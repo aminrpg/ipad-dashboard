@@ -1,5 +1,7 @@
 # Deployment Guide - iPad Dashboard v2.1.0
 
+> **Historical v2.1 guide — not a current deployment recipe.** See [the current README](../README.md) for running local v2.2 on port 8888, security, configuration and update warnings. The configuration, update procedure and device-test claims below are not verified for v2.2. Updater, script and release packaging integration are pending; review their final implementation before using any installation or service commands.
+
 ## Quick Start
 
 ### 1. Server Setup

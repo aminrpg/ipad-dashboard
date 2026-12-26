@@ -1,5 +1,7 @@
 # Quick Start Guide
 
+> **Historical v2.0/v2.1 guide — not current instructions.** Port 5000 and the carousel instructions below do not describe v2.2. See [README.md](README.md) for the current local source, port 8888, and safe operation. The default backend cannot detect gameplay. Do not use a legacy updater.
+
 ## 🚀 Get Dashboard Running in 3 Steps
 
 ### Step 1: Start the Backend Server

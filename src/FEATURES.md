@@ -1,5 +1,7 @@
 # iPad Dashboard v2.1.0 - Feature Documentation
 
+> **Historical v2.1 feature documentation.** See [the current README](../README.md) for local v2.2 behavior; layout, carousel, units, timing and compatibility claims below may be outdated.
+
 ## User Interface Features
 
 ### 1. Theme System

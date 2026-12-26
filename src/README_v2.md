@@ -1,5 +1,7 @@
 # iPad Dashboard v2.1.0
 
+> **Historical v2.1 feature overview.** See [the current README](../README.md) for local v2.2 layout, setup, backend limitations, verification and update safety. The details and compatibility claims below may not apply to the current source.
+
 Modern dark/light mode dashboard for iPad with weather, system monitoring, and photo slideshow.
 
 ## Features

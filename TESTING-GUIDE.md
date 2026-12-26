@@ -1,5 +1,7 @@
 # Testing Guide for Redesigned iPad Dashboard
 
+> **Historical v2.0 testing guide.** The carousel, port and layout scenarios below do not describe v2.2. For the current fixture-based regression, status limitations and outstanding iPad/Safari testing, see [README.md](README.md#verification).
+
 ## Quick Test Checklist
 
 ### 1. Visual Layout Test
