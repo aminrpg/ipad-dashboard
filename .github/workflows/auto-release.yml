@@ -1,93 +1,92 @@
-name: Auto Release on Version Change
+name: Release from main
 
 on:
   push:
-    branches:
-      - main
-    paths:
-      - 'VERSION'
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-from-main
+  cancel-in-progress: false
 
 jobs:
-  check-and-release:
+  release:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - name: Check out repository
+      - name: Check out exact event commit
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.sha }}
           fetch-depth: 0
-      
-      - name: Read VERSION file
-        id: version
-        run: |
-          VERSION=$(cat VERSION | tr -d '[:space:]')
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "tag=v$VERSION" >> $GITHUB_OUTPUT
-      
-      - name: Check if tag exists
-        id: check_tag
-        run: |
-          if git rev-parse "v${{ steps.version.outputs.version }}" >/dev/null 2>&1; then
-            echo "exists=true" >> $GITHUB_OUTPUT
-            echo "Tag v${{ steps.version.outputs.version }} already exists, skipping release"
-          else
-            echo "exists=false" >> $GITHUB_OUTPUT
-            echo "Tag v${{ steps.version.outputs.version }} does not exist, will create release"
-          fi
-      
-      - name: Inject version into files
-        if: steps.check_tag.outputs.exists == 'false'
-        run: python3 scripts/inject_version.py
-      
-      - name: Build and verify package
-        if: steps.check_tag.outputs.exists == 'false'
+          persist-credentials: false
+      - name: Validate version and source
+        id: validate
         env:
-          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          BASE_SHA: ${{ github.event.before }}
+        run: python3 .github/workflows/release_validate.py
+      - name: Test committed source
+        env:
           RELEASE_TEST_SCRATCH: ${{ runner.temp }}
+          UPDATER_TEST_SCRATCH: ${{ runner.temp }}
+          TMPDIR: ${{ runner.temp }}
         run: |
           set -euo pipefail
-          python3 -m unittest discover -s tests -p test_release_packaging_contract.py -v
-          python3 release_package.py --tag "$RELEASE_TAG" --output ipad-dashboard.tar.gz
-          sha256sum ipad-dashboard.tar.gz > ipad-dashboard.tar.gz.sha256
-      
-      - name: Create tag
-        if: steps.check_tag.outputs.exists == 'false'
+          mkdir -p "$RUNNER_TEMP/release-stubs"
+          printf '#!/bin/sh\nexit 1\n' > "$RUNNER_TEMP/release-stubs/systemctl"
+          chmod +x "$RUNNER_TEMP/release-stubs/systemctl"
+          export PATH="$RUNNER_TEMP/release-stubs:$PATH"
+          python3 -m unittest discover -s tests -p 'test_*.py' -v
+          git diff --exit-code
+          git diff --cached --exit-code
+      - name: Build artifact from tested commit
+        env:
+          RELEASE_TAG: ${{ steps.validate.outputs.tag }}
+          SOURCE_SHA: ${{ steps.validate.outputs.sha }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git tag -a "${{ steps.version.outputs.tag }}" -m "Release ${{ steps.version.outputs.tag }}"
-          git push origin "${{ steps.version.outputs.tag }}"
-      
-      - name: Create GitHub Release
-        if: steps.check_tag.outputs.exists == 'false'
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          python3 release_package.py --tag "$RELEASE_TAG" --output "$RUNNER_TEMP/ipad-dashboard.tar.gz"
+          cd "$RUNNER_TEMP"
+          sha256sum ipad-dashboard.tar.gz > ipad-dashboard.tar.gz.sha256
+          sha256sum -c ipad-dashboard.tar.gz.sha256
+      - name: Stage tested artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tested-release-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/ipad-dashboard.tar.gz
+            ${{ runner.temp }}/ipad-dashboard.tar.gz.sha256
+          if-no-files-found: error
+    outputs:
+      tag: ${{ steps.validate.outputs.tag }}
+      sha: ${{ steps.validate.outputs.sha }}
+
+  publish:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out exact tested commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release.outputs.sha }}
+          persist-credentials: false
+      - name: Download tested artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: tested-release-${{ github.run_id }}
+          path: ${{ runner.temp }}
+      - name: Create new draft and publish verified assets
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          RELEASE_TAG: ${{ needs.release.outputs.tag }}
+          SOURCE_SHA: ${{ needs.release.outputs.sha }}
           REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          
-          # Extract changelog for this version
-          CHANGELOG_ENTRY=$(awk '/## \['"${{ steps.version.outputs.version }}"'\]/{flag=1; next} /## \[/{flag=0} flag' CHANGELOG.md || echo "Release ${{ steps.version.outputs.version }}")
-          
-          # Create draft release
-          release=$(gh api --method POST "repos/$REPO/releases" \
-            -f tag_name="$RELEASE_TAG" \
-            -f name="$RELEASE_TAG" \
-            -f body="$CHANGELOG_ENTRY" \
-            -F draft=true)
-          
-          release_id=$(printf '%s' "$release" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
-          
-          # Upload assets
-          for asset in ipad-dashboard.tar.gz ipad-dashboard.tar.gz.sha256; do
-            gh api --method POST -H 'Content-Type: application/octet-stream' \
-              --input "$asset" "https://uploads.github.com/repos/$REPO/releases/$release_id/assets?name=$asset" > /dev/null
-          done
-          
-          # Publish release
-          gh api --method PATCH "repos/$REPO/releases/$release_id" -F draft=false > /dev/null
-          
-          echo "✅ Released $RELEASE_TAG"
+        run: python3 .github/workflows/release_publish.py

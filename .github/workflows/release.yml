@@ -1,43 +1,13 @@
-name: Release
-
+# Historical tag-triggered release workflow intentionally retired.
+# Publishing is performed only by auto-release.yml on main. Keep this file so
+# the old workflow is not deleted; tag pushes must never create a release.
+name: Retired tag release
 on:
-  push:
-    tags:
-      - 'v*'
-
+  workflow_dispatch:
 permissions:
-  contents: write
-
+  contents: read
 jobs:
-  release:
+  notice:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out tagged revision
-        uses: actions/checkout@v4
-      - name: Build and verify package
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
-          RELEASE_TEST_SCRATCH: ${{ runner.temp }}
-        run: |
-          set -euo pipefail
-          # Tag is passed as a quoted environment value, not shell interpolation.
-          python3 -m unittest discover -s tests -p test_release_packaging_contract.py -v
-          python3 release_package.py --tag "$RELEASE_TAG" --output ipad-dashboard.tar.gz
-          sha256sum ipad-dashboard.tar.gz > ipad-dashboard.tar.gz.sha256
-      - name: Create a new draft, upload assets, then publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.ref_name }}
-          REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          # POST must create a new release; a pre-existing release causes a 422.
-          # Do not recover by editing an existing release or replacing its assets.
-          release=$(gh api --method POST "repos/$REPO/releases" \
-            -f tag_name="$RELEASE_TAG" -f name="$RELEASE_TAG" -F draft=true)
-          release_id=$(printf '%s' "$release" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
-          for asset in ipad-dashboard.tar.gz ipad-dashboard.tar.gz.sha256; do
-            gh api --method POST -H 'Content-Type: application/octet-stream' \
-              --input "$asset" "https://uploads.github.com/repos/$REPO/releases/$release_id/assets?name=$asset" > /dev/null
-          done
-          gh api --method PATCH "repos/$REPO/releases/$release_id" -F draft=false > /dev/null
+      - run: echo 'Tag release is disabled; see RELEASE.md.'

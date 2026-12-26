@@ -1,0 +1,8 @@
+# Project instructions
+
+Read this file and `RELEASE.md` before working in this repository. Follow the user's instructions and consent for the current task; these standing instructions do not themselves authorize a push, release, deletion or modification of external state.
+
+- The user expects every change to have a new release/version. Use root `VERSION` as the authoritative stable version, and include a strictly increased version with each batch pushed to `main`. The workflow validates one increment per push rather than guaranteeing one per individual commit; a local commit alone does not publish a release. If requirements conflict or a version is already taken, report it rather than claiming an unpublished change was released.
+- Never modify, replace or delete an existing release, tag or release asset, including drafts and `latest` assets. Never use clobber or force-move tags. A failure that leaves a tag or draft must be preserved and investigated; use a fresh version for a later authorized release.
+- A push to `main` automatically starts the release workflow. Treat a push as release authorization only when the user has authorized that action for the current task. Do not publish or push without permission. Never mark a release successful without checking the actual published version, source and assets.
+- Release the exact committed source only after required tests and package integrity checks pass. Do not mutate checkout files to hide a version mismatch. Protect user configuration, photos and other local data; back up files before editing and avoid deleting files without permission.
