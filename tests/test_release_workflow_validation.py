@@ -9,6 +9,24 @@ ROOT = Path(__file__).resolve().parents[1]
 CHECK = ROOT / '.github/workflows/release_validate.py'
 
 
+class ReleaseWorkflowBrowserTests(unittest.TestCase):
+    def test_browser_dependencies_and_all_browser_suites_run_before_build(self):
+        workflow = (ROOT / '.github/workflows/auto-release.yml').read_text()
+        required = (
+            'python3 -m pip install playwright==1.66.1',
+            'python3 -m playwright install --with-deps chromium',
+            "python3 -m unittest discover -s tests -p 'test_*.py' -v",
+            'python3 tests/dashboard_browser.py',
+            'python3 tests/test_configuration_ui_browser.py',
+            '- name: Build artifact from tested commit',
+        )
+        positions = [workflow.find(command) for command in required]
+        for command, position in zip(required, positions):
+            self.assertGreaterEqual(position, 0, command)
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn('DASHBOARD_SCREENSHOTS: ${{ runner.temp }}', workflow)
+
+
 class ReleaseValidationTests(unittest.TestCase):
     def setUp(self):
         self.repo = Path(tempfile.mkdtemp(prefix='workflow-validation-', dir=os.environ.get('TMPDIR')))

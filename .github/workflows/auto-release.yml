@@ -30,8 +30,14 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.before }}
         run: python3 .github/workflows/release_validate.py
+      - name: Install browser test dependencies
+        run: |
+          set -euo pipefail
+          python3 -m pip install playwright==1.66.1
+          python3 -m playwright install --with-deps chromium
       - name: Test committed source
         env:
+          DASHBOARD_SCREENSHOTS: ${{ runner.temp }}/dashboard-screenshots
           RELEASE_TEST_SCRATCH: ${{ runner.temp }}
           UPDATER_TEST_SCRATCH: ${{ runner.temp }}
           TMPDIR: ${{ runner.temp }}
@@ -42,6 +48,8 @@ jobs:
           chmod +x "$RUNNER_TEMP/release-stubs/systemctl"
           export PATH="$RUNNER_TEMP/release-stubs:$PATH"
           python3 -m unittest discover -s tests -p 'test_*.py' -v
+          python3 tests/dashboard_browser.py
+          python3 tests/test_configuration_ui_browser.py
           git diff --exit-code
           git diff --cached --exit-code
       - name: Build artifact from tested commit
