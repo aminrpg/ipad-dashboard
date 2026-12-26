@@ -11,7 +11,7 @@ p.add_argument('--release-api', default='https://api.github.com/repos/aminrpg/ip
 p.add_argument('--install-dir', type=Path, default=Path.home() / 'ipad-dashboard')
 p.add_argument('--prepare-updater', action='store_true', help='Only prepare a separate updater; never modify an existing installation')
 a = p.parse_args()
-ALLOWED = {'update.sh', 'VERSION', 'README.md', 'requirements.txt',
+ALLOWED = {'update.sh', 'VERSION', 'README.md', 'requirements.txt', 'config.example.json',
            'src/backend.py', 'src/backend_fixed.py', 'src/backend_with_psn.py', 'src/index.html',
            'src/dashboard-layout.css', 'src/ps5_scanner.py', 'src/psn_api.py', 'src/psn_api_psnawp.py',
            'src/weather_api_v2.py', 'src/icons/icon.svg', 'src/manifest.json', 'src/icons/icon-180.png',

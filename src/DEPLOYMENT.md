@@ -1,13 +1,13 @@
-# Deployment Guide - iPad Dashboard v2.1.0
+# Deployment Guide - iPad Dashboard
 
-> **Historical v2.1 guide — not a current deployment recipe.** See [the current README](../README.md) for verified fresh installation, safe existing-installation bootstrap, backups and manual restart. The configuration, update procedure and device-test claims below are not verified for v2.2.
+> **Historical v2.1 guide — not a current deployment recipe.** See [the current README](../README.md) for verified fresh installation, configuration, safe existing-installation bootstrap, backups and manual restart. Except for the configuration note below, the material in this file is historical and not verified for the current checkout.
 
 ## Quick Start
 
 ### 1. Server Setup
 
 ```bash
-cd /opt/data/cache/scratch/ipad-dashboard-repo/src
+cd ~/ipad-dashboard/src
 python3 backend.py
 ```
 
@@ -111,22 +111,7 @@ server {
 
 ## Configuration
 
-Edit `config.json`:
-```json
-{
-    "theme": "auto",
-    "language": "fa",
-    "city": "Tehran",
-    "weather": {
-        "auto_location": true,
-        "update_interval": 300000
-    },
-    "slideshow": {
-        "interval": 5000,
-        "transition": "fade"
-    }
-}
-```
+The active backend uses optional root `config.json`, not `src/config.json`. Missing or invalid files fall back to defaults. For all fields, validation, city geocoding, theme and language precedence, and an exclusive-create copy command that cannot overwrite an existing configuration, see [Configuration and limitations](../README.md#configuration-and-limitations). The default backend does not support PSNAWP gameplay detection, regardless of `ps5.use_psnawp`. Do not put secrets in the served `src/` directory.
 
 ## PS5 Setup
 

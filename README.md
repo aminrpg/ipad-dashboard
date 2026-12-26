@@ -2,15 +2,15 @@
 
 A Persian-language home dashboard intended for an iPad Mini 2 (1024×768 landscape, iOS 12.5.8). A narrow left column holds the analog clock, temperature, AQI and a 2×2 weather grid. The large titleless photo slideshow sits above persistent Raspberry Pi and sun cards. Dark and light themes are available.
 
-**Release status:** This checkout's frontend, default backend and `config.json` identify as 2.2.1. It is local source, not evidence of a published 2.2.1 release or updated release asset; no remote release state was checked. Older archives and historical documents can describe different layouts and installation paths.
+**Release status:** This checkout's `VERSION` identifies as 2.2.1. It is local source, not evidence of a published 2.2.1 release or updated release asset; no remote release state was checked. Older archives and historical documents can describe different layouts and installation paths.
 
 ## Requirements
 
 - **Host:** Linux (Raspberry Pi or any Linux server) with Python 3.7+
-- **iPad:** iPad Mini 2 or newer, Safari browser (tested on iOS 12.5.8)
+- **iPad:** iPad Mini 2 or newer, Safari browser (intended for iOS 12.5.8; current changes still need real-device testing)
 - **Network:** Both devices on the same trusted local network
 - **Dependencies:** Python standard library (no Flask); Linux utilities (`top`, `free`, `uptime`) for Pi metrics
-- **Optional:** `qrcode[pil]` for QR code generation, PSNAWP for PlayStation Network integration
+- **Optional:** `qrcode[pil]` for QR code generation. The default backend does not integrate PSNAWP gameplay.
 
 ## Installation
 
@@ -22,7 +22,7 @@ Obtain and independently verify this checkout's `scripts/setup.sh` first; do not
 bash /path/to/verified-source/scripts/setup.sh --version v2.2.1
 ```
 
-It queries GitHub `releases/latest` once and refuses a different tag. To select a particular published release rather than latest, add `--release-api https://api.github.com/repos/aminrpg/ipad-dashboard/releases/tags/v2.2.1`. It checks the archive SHA-256 asset, in-archive manifest, file names, entry types and version before creating `~/ipad-dashboard`; it refuses any existing destination. Supply `--install-dir /path/to/new-directory` for another location (the parent must exist). It retains its download directory, and retains a partial install on write failure. It does not install dependencies or start a service. The archive excludes photos and configuration.
+It queries GitHub `releases/latest` once and refuses a different tag. To select a particular published release rather than latest, add `--release-api https://api.github.com/repos/aminrpg/ipad-dashboard/releases/tags/v2.2.1`. It checks the archive SHA-256 asset, in-archive manifest, file names, entry types and version before creating `~/ipad-dashboard`; it refuses any existing destination. Supply `--install-dir /path/to/new-directory` for another location (the parent must exist). It retains its download directory, and retains a partial install on write failure. It does not install dependencies or start a service. The verified release format excludes user photos and root `config.json`. Setup refuses an existing installation and never creates or overwrites `config.json`; configure it explicitly as described below.
 
 The checksum asset and manifest come from the same release as the archive: they detect corruption and inconsistency, but **do not independently authenticate** it. HTTPS protects transport, not against a compromised release source; independently verify the source and artifact before trusting or executing them.
 
@@ -91,10 +91,40 @@ sudo systemctl restart ipad-dashboard.service
 
 ## Configuration and limitations
 
-- The default backend reads root `config.json` only for `city` and `weather.auto_location`. When auto-location is enabled, it requests location from `http://ip-api.com/json/`; if that fails, or if disabled, it uses fixed Tehran coordinates (the `city` field changes the label, not the coordinates). Open-Meteo is contacted for forecast and air quality. The frontend also requests the Vazirmatn font from jsDelivr. Other `config.json` settings are not wired to the current frontend/default backend; refresh intervals are defined in `src/index.html`.
-- To configure network presence, create `src/ps5_config.json` with `{"ps5_ip": "<PS5-IP>"}`. The default `/api/ps5-status` responds `online`, `offline`, or `unknown` based on configuration and ping; a failed request can return an error. **It cannot detect gameplay.** The frontend replaces photos exclusively with the PS5 card only if an integration supplies `status: playing` on that endpoint; photos return otherwise or on request failure. The alternate PSN backend uses a separate endpoint and is not automatically wired into this dashboard. Network presence alone never activates the gameplay card.
-- Clock refreshes every second, weather every 5 minutes, Pi and PS5 every 30 seconds, and photos every 5 seconds. Photo controls allow previous, next and pause. Theme preference is stored when local storage is available.
-- The server has no authentication or TLS, enables permissive CORS and serves static files from `src/`; files placed there, including `src/ps5_config.json`, can be requested by network clients. API data is rendered using `innerHTML`. Do not expose it to untrusted networks or put secrets in the served directory. The backend is single-threaded, so slow weather calls can delay other requests.
+The active server reads `config.json` from the installation root. The file is optional: missing, unreadable or malformed JSON uses built-in defaults; invalid or missing fields individually fall back to their defaults. The server never writes this file. `/api/config` exposes the normalized public settings (not arbitrary extra keys), so do not put secrets in it. New settings are read on API requests; the dashboard reloads settings on its polling cycle.
+
+To customize, explicitly copy the **verified** example from the source/release into a new file. The exclusive-create command below fails if `config.json` already exists (including a symlink) and never replaces it:
+
+```bash
+cd ~/ipad-dashboard
+python3 -c 'from pathlib import Path; data = Path("config.example.json").read_bytes(); f = open("config.json", "xb"); f.write(data); f.close()'
+# Edit config.json with your preferred editor, then validate:
+python3 -m json.tool config.json
+curl http://localhost:8888/api/config
+```
+
+If the example is absent from an older installed release, obtain it from a separately verified compatible source; do not overwrite an existing config. The example contains the following defaults and supported settings:
+
+| Setting | Default | Behavior |
+| --- | --- | --- |
+| `city`, `country` | `Tehran`, `Iran` | Manual weather location; non-empty printable strings up to 100 characters, excluding `<`, `>`, `&`, quotes. Use a city and country name (or country code) matching Open-Meteo's English geocoding result. |
+| `language` | `fa` | `fa` or `en`; a language selected in the browser overrides this default via local storage. |
+| `theme` | `auto` | `auto`, `dark`, or `light`; `auto` uses the browser's color-scheme preference, defaulting to dark when unavailable. A browser theme selection overrides this setting via local storage. |
+| `weather.api` | `open-meteo` | Only `open-meteo` is supported. |
+| `weather.units` | `metric` | `metric` or `imperial` for weather temperature, wind and precipitation; Pi temperature remains Celsius. |
+| `weather.auto_location` | `true` | Try IP-based location first; if disabled or unsuccessful, geocode the configured city and country. |
+| `display.show_aqi`, `show_sun_position`, `show_detailed_weather` | `true` | Show or hide the corresponding widgets. |
+| `display.photo_interval`, `update_interval` | `10`, `30` | Integer seconds, 1–86400. Photo transition interval and polling interval respectively; polling includes config, weather, Pi, PS5 and photo list. |
+| `raspberry_pi.enabled` | `true` | Enable the Pi card and status polling. |
+| `raspberry_pi.monitor_cpu`, `monitor_memory`, `monitor_temperature` | `true` | Control those Pi metrics; disk and uptime are independent. |
+| `ps5.enabled` | `true` | Enable PS5 status polling. |
+| `ps5.use_psnawp` | `true` | Accepted for compatibility only; it does **not** activate PSNAWP or gameplay detection. |
+
+With auto-location enabled the server requests `http://ip-api.com/json/` (unencrypted); a valid IP location takes precedence over city/country. Manual lookup uses Open-Meteo geocoding and requires an exact case-insensitive city and country/country-code match. If lookup fails, `/api/weather` returns an error rather than silently substituting Tehran coordinates. Forecast and air quality use Open-Meteo; the frontend also requests the Vazirmatn font from jsDelivr.
+
+To configure network presence, create `src/ps5_config.json` without overwriting an existing file, containing `{"ps5_ip": "<PS5-IP>"}`. The default `/api/ps5-status` responds `online`, `offline`, `unknown`, `disabled`, or an error based on configuration and ping. **It cannot detect gameplay.** The frontend can prioritize the gameplay card if a separate integration supplies `status: playing` on that endpoint, but the alternate PSN backend is not automatically wired into this dashboard. Network presence alone never indicates gameplay.
+
+The clock updates every second, version checks every minute, and the photo/PS5 carousel uses its own 10-second interval. Browser storage overrides theme and language only when available. The server has no authentication or TLS, enables permissive CORS and serves static files from `src/`; files placed there, including `src/ps5_config.json`, can be requested by network clients. Do not expose it to untrusted networks or put secrets in the served directory. The backend is single-threaded, so slow weather calls can delay other requests.
 
 ## Updating and release safety
 
@@ -136,7 +166,7 @@ From the source root, with a new output path in an existing directory:
 python3 release_package.py --tag v2.2.1 --output /path/to/new/ipad-dashboard.tar.gz
 ```
 
-The builder requires the tag to match frontend and backend versions, rejects symlinks and existing output, includes only allowlisted application files and a SHA-256 manifest, and excludes photos and configuration. The archive is reproducible for identical inputs. Building it is local and does not create a Git tag, publish a release, or authenticate the artifact. The builder can package current working-tree content, so review the source revision and local changes before building; the builder itself and root `config.json` are not in the resulting archive. The updater's `--release-api` can point to HTTPS or loopback HTTP test metadata; a bare archive is not a release API. The release workflow additionally creates an archive SHA-256 file, but the updater verifies the in-archive manifest, not that external file.
+The builder requires the tag to match `VERSION`, rejects symlinks and existing output, includes only allowlisted application files and a SHA-256 manifest, and excludes photos and user configuration. The archive is reproducible for identical inputs. Building it is local and does not create a Git tag, publish a release, or authenticate the artifact. The builder can package current working-tree content, so review the source revision and local changes before building; the builder itself and root `config.json` are not in the resulting archive. The updater's `--release-api` can point to HTTPS or loopback HTTP test metadata; a bare archive is not a release API. The release workflow additionally creates an archive SHA-256 file, but the updater verifies the in-archive manifest, not that external file.
 
 ## Scripts and service
 
@@ -165,9 +195,9 @@ The old `src/verify-es5.js` references a missing `index_v2.html` and is not a va
 
 - `src/index.html`, `src/dashboard-layout.css`: current frontend and v2.2 layout.
 - `src/backend.py`, `src/weather_api_v2.py`: default server and weather integration.
-- `scripts/start.sh`, `config.json`, `src/photos/`: launcher, partial backend configuration, local photos.
+- `scripts/start.sh`, `config.example.json`, optional `config.json`, `src/photos/`: launcher, settings template, user configuration and local photos.
 - `tests/dashboard_browser.py`: fixture-based browser regression.
-- Default API: `GET /api/weather`, `/api/pi-status` (`status`, `cpu`, `memory`, `temperature`, `uptime`), `/api/ps5-status`, `/api/photos`, `/api/version`, `/api/services`, `/api/server-ip`, and `/qr`.
+- Default API: `GET /api/config`, `/api/weather`, `/api/pi-status` (`status`, `cpu`, `memory`, `temperature`, `uptime`), `/api/ps5-status`, `/api/photos`, `/api/version`, `/api/services`, `/api/server-ip`, and `/qr`.
 
 See [CHANGELOG.md](CHANGELOG.md) for history and [docs/PSN_API_GUIDE.md](docs/PSN_API_GUIDE.md) for the separate PSN implementation (historical guidance may not match this checkout). Older guides and release records are retained as historical material, not current deployment instructions.
 
