@@ -12,55 +12,32 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
+      - name: Check out tagged revision
         uses: actions/checkout@v4
-
-      - name: Create release package
-        run: |
-          # ایجاد پوشه موقت
-          mkdir -p ipad_dashboard/photos
-          
-          # کپی فایل‌های اصلی
-          cp src/* ipad_dashboard/
-          cp scripts/*.sh ipad_dashboard/
-          cp docs/README-FA.txt ipad_dashboard/
-          cp docs/PSN_API_GUIDE.md ipad_dashboard/
-          
-          # ایجاد فایل فشرده
-          tar czf ipad-dashboard.tar.gz ipad_dashboard/
-          
-          # محاسبه SHA256
-          sha256sum ipad-dashboard.tar.gz > ipad-dashboard.tar.gz.sha256
-
-      - name: Extract version from tag
-        id: get_version
-        run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
-
-      - name: Generate release notes
-        id: changelog
-        run: |
-          if [ -f "CHANGELOG.md" ]; then
-            # استخراج تغییرات این نسخه از CHANGELOG
-            awk '/^## \['"${{ steps.get_version.outputs.VERSION }}"'\]/,/^## \[/{print; if(/^## \[/ && !/^## \['"${{ steps.get_version.outputs.VERSION }}"'\]/) exit}' CHANGELOG.md > release_notes.txt
-          else
-            echo "Release ${{ steps.get_version.outputs.VERSION }}" > release_notes.txt
-          fi
-
-      - name: Create Release
-        uses: softprops/action-gh-release@v1
-        with:
-          files: |
-            ipad-dashboard.tar.gz
-            ipad-dashboard.tar.gz.sha256
-          body_path: release_notes.txt
-          draft: false
-          prerelease: false
+      - name: Build and verify package
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Update latest tag
+          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TEST_SCRATCH: ${{ runner.temp }}
         run: |
-          git config user.name "GitHub Actions"
-          git config user.email "actions@github.com"
-          git tag -f latest
-          git push -f origin latest
+          set -euo pipefail
+          # Tag is passed as a quoted environment value, not shell interpolation.
+          python3 -m unittest discover -s tests -p test_release_packaging_contract.py -v
+          python3 release_package.py --tag "$RELEASE_TAG" --output ipad-dashboard.tar.gz
+          sha256sum ipad-dashboard.tar.gz > ipad-dashboard.tar.gz.sha256
+      - name: Create a new draft, upload assets, then publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # POST must create a new release; a pre-existing release causes a 422.
+          # Do not recover by editing an existing release or replacing its assets.
+          release=$(gh api --method POST "repos/$REPO/releases" \
+            -f tag_name="$RELEASE_TAG" -f name="$RELEASE_TAG" -F draft=true)
+          release_id=$(printf '%s' "$release" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+          for asset in ipad-dashboard.tar.gz ipad-dashboard.tar.gz.sha256; do
+            gh api --method POST -H 'Content-Type: application/octet-stream' \
+              --input "$asset" "https://uploads.github.com/repos/$REPO/releases/$release_id/assets?name=$asset" > /dev/null
+          done
+          gh api --method PATCH "repos/$REPO/releases/$release_id" -F draft=false > /dev/null
