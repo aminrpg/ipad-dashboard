@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>iPad Dashboard v2.1.0</title>
+    <title>iPad Dashboard v2.2.0</title>
     <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
     <style>
         /* ========== CSS Variables for Theme ========== */
@@ -1378,18 +1378,20 @@
             font-size: 13px;
         }
     </style>
+    <link rel="stylesheet" href="dashboard-layout.css?v=2.2.0">
 </head>
 <body>
     <div class="container">
         <!-- Header -->
         <div class="header">
-            <div class="logo">iPad Dashboard v2.1.0</div>
+            <div class="logo">iPad Dashboard v2.2.0</div>
             <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme">
                 <span id="themeIcon">🌙</span>
             </button>
         </div>
 
-        <!-- Analog Clock Widget -->
+        <div class="main-layout">
+            <div class="sidebar">
         <div class="clock-widget">
             <div class="analog-clock">
                 <div class="clock-marks" id="clockMarks"></div>
@@ -1402,12 +1404,26 @@
             <div class="clock-date" id="clockDate">Loading...</div>
         </div>
 
-        <!-- Main Layout: Two Rows -->
-        <div class="main-layout">
-            <!-- Row 1: Carousel (Clock is absolutely positioned on left) -->
-            <div class="carousel-row">
-                <div class="carousel-container">
-                    <!-- PS5 Slide (conditionally added) -->
+                <div class="weather-widget temp-widget" id="tempWidget">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                    </div>
+                </div>
+
+                <div class="weather-widget aqi-widget" id="aqiWidget">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                    </div>
+                </div>
+
+                <div class="weather-widget stats-widget" id="statsWidget">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="workspace">
+                <div class="carousel-row"><div class="carousel-container">
                     <div class="carousel-slide card" id="ps5Slide" style="display: none;">
                         <div class="card-header">
                             <span class="card-icon">🎮</span>
@@ -1419,8 +1435,18 @@
                         </div>
                     </div>
 
-                    <!-- Raspberry Pi Slide -->
-                    <div class="carousel-slide card" id="piSlide">
+                    <div class="carousel-slide card" id="photosSlide">
+                        <div class="photo-container" id="photoContainer">
+                            <div class="loading">
+                                <span>در حال بارگذاری عکس‌ها...</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="carousel-indicators" id="carouselIndicators"></div>
+                </div></div>
+                <div class="bottom-row">
+                    <div class="card" id="piSlide">
                         <div class="card-header">
                             <span class="card-icon">🍓</span>
                             <h2 class="card-title">Raspberry Pi</h2>
@@ -1431,52 +1457,12 @@
                         </div>
                     </div>
 
-                    <!-- Photos Slide -->
-                    <div class="carousel-slide card" id="photosSlide">
-                        <div class="card-header">
-                            <span class="card-icon">📸</span>
-                            <h2 class="card-title">عکس‌ها</h2>
-                        </div>
-                        <div class="photo-container" id="photoContainer">
-                            <div class="loading">
-                                <span>در حال بارگذاری عکس‌ها...</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Carousel Indicators -->
-                    <div class="carousel-indicators" id="carouselIndicators"></div>
-                </div>
-            </div>
-
-            <!-- Row 2: Four Weather Widgets -->
-            <div class="weather-row">
-                <!-- Temperature Widget -->
-                <div class="weather-widget temp-widget" id="tempWidget">
-                    <div class="loading">
-                        <div class="spinner"></div>
-                    </div>
-                </div>
-
-                <!-- AQI Widget -->
-                <div class="weather-widget aqi-widget" id="aqiWidget">
-                    <div class="loading">
-                        <div class="spinner"></div>
-                    </div>
-                </div>
-
-                <!-- Sun Widget -->
                 <div class="weather-widget sun-widget" id="sunWidget">
                     <div class="loading">
                         <div class="spinner"></div>
                     </div>
                 </div>
 
-                <!-- Stats Widget -->
-                <div class="weather-widget stats-widget" id="statsWidget">
-                    <div class="loading">
-                        <div class="spinner"></div>
-                    </div>
                 </div>
             </div>
         </div>
@@ -1503,7 +1489,8 @@
 
         // ========== Theme Management ==========
         function initTheme() {
-            var savedTheme = localStorage.getItem('theme') || 'dark';
+            var savedTheme = 'dark';
+            try { savedTheme = localStorage.getItem('theme') || 'dark'; } catch (error) {}
             document.documentElement.setAttribute('data-theme', savedTheme);
             updateThemeIcon(savedTheme);
         }
@@ -1512,7 +1499,7 @@
             var currentTheme = document.documentElement.getAttribute('data-theme');
             var newTheme = currentTheme === 'dark' ? 'light' : 'dark';
             document.documentElement.setAttribute('data-theme', newTheme);
-            localStorage.setItem('theme', newTheme);
+            try { localStorage.setItem('theme', newTheme); } catch (error) {}
             updateThemeIcon(newTheme);
         }
 
@@ -1651,33 +1638,33 @@
             document.getElementById('tempWidget').innerHTML = tempHtml;
 
             // 2. AQI Widget
-            var aqiHtml = '<div class="aqi-widget-badge" style="background-color: ' + aqi.level.color + '; color: #000;">' +
+            var aqiHtml = aqi && aqi.level && aqi.aqi !== null && aqi.aqi !== undefined ? '<div class="aqi-widget-badge" style="background-color: ' + aqi.level.color + '; color: #000;">' +
                 aqi.aqi +
                 '</div>' +
                 '<div class="aqi-widget-label">' + aqi.level.level + '</div>' +
                 '<div class="aqi-widget-details">' +
                     '<div class="aqi-detail-item">' +
                         '<div class="aqi-detail-label">PM2.5</div>' +
-                        '<div class="aqi-detail-value">' + aqi.pm25.toFixed(1) + '</div>' +
+                        '<div class="aqi-detail-value">' + (typeof aqi.pm25 === 'number' ? aqi.pm25.toFixed(1) : '—') + '</div>' +
                     '</div>' +
                     '<div class="aqi-detail-item">' +
                         '<div class="aqi-detail-label">PM10</div>' +
-                        '<div class="aqi-detail-value">' + aqi.pm10.toFixed(1) + '</div>' +
+                        '<div class="aqi-detail-value">' + (typeof aqi.pm10 === 'number' ? aqi.pm10.toFixed(1) : '—') + '</div>' +
                     '</div>' +
-                '</div>';
+                '</div>' : '<div class="aqi-widget-label">کیفیت هوا در دسترس نیست</div>';
             document.getElementById('aqiWidget').innerHTML = aqiHtml;
 
             // 3. Sun Widget
             var sunPosition = calculateSunPosition(sun.sunrise, sun.sunset);
             var sunHtml = '<div class="sun-mini-arc">' +
                     '<div class="sun-mini-arc-bg"></div>' +
-                    '<div class="sun-mini-indicator" style="left: calc(10% + ' + sunPosition + '% * 0.8)">☀️</div>' +
+                    '<div class="sun-mini-indicator" style="left: calc(10% + ' + (sunPosition * 0.8) + '%); bottom: ' + (Math.sin(sunPosition * Math.PI / 100) * 64 - 10) + 'px">☀️</div>' +
                 '</div>' +
                 '<div class="sun-widget-times">' +
                     '<span>🌅 ' + formatTime(sun.sunrise) + '</span>' +
                     '<span>🌇 ' + formatTime(sun.sunset) + '</span>' +
                 '</div>' +
-                '<div class="sun-widget-uv">UV Index: ' + sun.uv_index.toFixed(1) + '</div>';
+                '<div class="sun-widget-uv">UV Index: ' + (typeof sun.uv_index === 'number' ? sun.uv_index.toFixed(1) : '—') + '</div>';
             document.getElementById('sunWidget').innerHTML = sunHtml;
 
             // 4. Stats Widget
@@ -1692,7 +1679,7 @@
                 '</div>' +
                 '<div class="stats-grid-item">' +
                     '<div class="stats-item-value">' + current.wind_speed.toFixed(1) + '</div>' +
-                    '<div class="stats-item-label">باد (m/s)</div>' +
+                    '<div class="stats-item-label">باد (km/h)</div>' +
                 '</div>' +
                 '<div class="stats-grid-item">' +
                     '<div class="stats-item-value">' + Math.round(current.pressure) + '</div>' +
@@ -1741,6 +1728,8 @@
         }
 
         function renderPiStatus(data) {
+            if (data.cpu_usage === undefined && data.cpu !== undefined) data.cpu_usage = data.cpu;
+            if (data.memory_usage === undefined && data.memory !== undefined) data.memory_usage = data.memory;
             var status = data.status || 'unknown';
             var statusDot = status === 'online' ? 
                 '<span class="status-indicator status-online"></span>' :
@@ -1822,7 +1811,7 @@
                 
                 // Temperature
                 if (data.temperature) {
-                    var tempMatch = data.temperature.match(/(\d+(\.\d+)?)/);
+                    var tempMatch = data.temperature.match(/(-?\d+(\.\d+)?)/);
                     var tempValue = tempMatch ? parseFloat(tempMatch[1]) : 0;
                     var tempColor = tempValue > 70 ? '#ff5757' : tempValue > 60 ? '#fbbf24' : '#00d26a';
                     html += '<div class="pi-metric-card">' +
@@ -1867,6 +1856,7 @@
                 })
                 .catch(function(error) {
                     ps5IsPlaying = false;
+                    buildCarousel();
                     document.getElementById('ps5Content').innerHTML = 
                         '<div class="error">خطا در دریافت وضعیت PS5: ' + error.message + '</div>';
                 });
@@ -1918,13 +1908,18 @@
                 .then(function(data) {
                     if (data.photos && data.photos.length > 0) {
                         photosList = data.photos;
+                        currentPhotoIndex = 0;
                         initPhotoSlideshow();
                     } else {
+                        stopPhotoSlideshow();
+                        photosList = [];
                         document.getElementById('photoContainer').innerHTML = 
                             '<div class="loading">هیچ عکسی یافت نشد</div>';
                     }
                 })
                 .catch(function(error) {
+                    stopPhotoSlideshow();
+                    photosList = [];
                     document.getElementById('photoContainer').innerHTML = 
                         '<div class="error">خطا در بارگذاری عکس‌ها: ' + error.message + '</div>';
                 });
@@ -1938,7 +1933,7 @@
             for (var i = 0; i < photosList.length; i++) {
                 var activeClass = i === 0 ? ' active' : '';
                 html += '<div class="photo-slide' + activeClass + '">' +
-                    '<img src="' + API_BASE + '/photos/' + photosList[i] + '" alt="Photo ' + (i + 1) + '">' +
+                    '<img src="' + API_BASE + (photosList[i].charAt(0) === '/' ? photosList[i] : '/photos/' + photosList[i]) + '" alt="Photo ' + (i + 1) + '">' +
                 '</div>';
             }
             
@@ -1997,7 +1992,6 @@
             var nextIndex = (currentPhotoIndex + 1) % photosList.length;
             showPhotoSlide(nextIndex);
         }
-
         function nextPhotoManual() {
             nextPhoto();
         }
@@ -2037,47 +2031,13 @@
 
         // ========== Carousel Management ==========
         function buildCarousel() {
-            // Clear existing timer
-            if (carouselTimer) {
-                clearInterval(carouselTimer);
-                carouselTimer = null;
-            }
-            
-            // Build list of active slides
-            carouselSlides = [];
-            
-            // Add PS5 first if playing
-            if (ps5IsPlaying) {
-                carouselSlides.push('ps5Slide');
-            }
-            
-            // Always add Pi and Photos
-            carouselSlides.push('piSlide');
-            carouselSlides.push('photosSlide');
-            
-            // Show/hide slides
-            var ps5Slide = document.getElementById('ps5Slide');
-            if (ps5IsPlaying) {
-                ps5Slide.style.display = 'block';
-            } else {
-                ps5Slide.style.display = 'none';
-            }
-            
-            // Reset index if needed
-            if (currentSlideIndex >= carouselSlides.length) {
-                currentSlideIndex = 0;
-            }
-            
-            // Show first slide
-            showSlide(currentSlideIndex);
-            
-            // Build indicators
+            if (carouselTimer) clearInterval(carouselTimer);
+            carouselTimer = null;
+            carouselSlides = [ps5IsPlaying ? 'ps5Slide' : 'photosSlide'];
+            currentSlideIndex = 0;
+            document.getElementById('ps5Slide').style.display = ps5IsPlaying ? 'block' : 'none';
+            showSlide(0);
             buildIndicators();
-            
-            // Start auto-advance if more than 1 slide
-            if (carouselSlides.length > 1) {
-                carouselTimer = setInterval(nextSlide, REFRESH_INTERVALS.carousel);
-            }
         }
 
         function showSlide(index) {
@@ -2175,8 +2135,8 @@
             
             loadPhotos();
             
-            // Initial carousel build after a brief delay to let data load
-            setTimeout(buildCarousel, 1000);
+            // Show the photo stage immediately, before asynchronous data arrives.
+            buildCarousel();
         }
 
         // Start when DOM is ready
@@ -2188,12 +2148,11 @@
 
         // Handle visibility change
         document.addEventListener('visibilitychange', function() {
-            if (document.hidden) {
-                if (carouselTimer) {
-                    clearInterval(carouselTimer);
-                }
-            } else {
-                init();
+            if (!document.hidden) {
+                updateClock();
+                fetchWeather();
+                fetchPiStatus();
+                fetchPS5Status();
             }
         });
     </script>

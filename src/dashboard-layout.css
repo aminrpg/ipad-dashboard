@@ -1,0 +1,64 @@
+/* Dashboard v2.2: physical left sidebar, photo stage and persistent bottom row. */
+.container { padding: 12px 18px; }
+.header { position: relative; direction: ltr; flex: 0 0 46px; margin-bottom: 10px; padding: 0; justify-content: center; }
+.theme-toggle { position: absolute; right: 0; top: 2px; }
+.main-layout { direction: ltr; display: flex; flex-direction: row; gap: 0; justify-content: flex-start; min-height: 0; }
+.aqi-widget-details, .photo-controls, .photo-dots { gap: 0; }
+.sidebar { width: 180px; flex: 0 0 180px; margin-right: 12px; display: flex; flex-direction: column; min-height: 0; direction: rtl; }
+.clock-widget { position: static; width: 100%; height: auto; flex: 0 0 190px; z-index: auto; }
+.weather-widget { flex: 0 0 auto; width: 100%; padding: 10px; transform: none; }
+.weather-widget:hover { transform: none; }
+.temp-widget { height: 132px; margin-bottom: 8px; justify-content: center; }
+.temp-widget-icon { font-size: 24px; line-height: 1; margin-bottom: 3px; }
+.temp-widget-value { font-size: 36px; margin-bottom: 3px; }
+.temp-widget-desc, .temp-widget-location { font-size: 11px; margin-bottom: 1px; }
+.aqi-widget { height: 127px; margin-bottom: 8px; }
+.aqi-widget-badge { font-size: 25px; padding: 5px 14px; margin-bottom: 4px; }
+.aqi-widget-label { font-size: 11px; margin-bottom: 3px; }
+.aqi-detail-item + .aqi-detail-item { margin-right: 16px; }
+.stats-widget { flex: 1 1 auto; min-height: 0; padding: 8px; }
+.stats-grid { display: flex; flex-wrap: wrap; gap: 0; align-content: stretch; margin: -3px; height: calc(100% + 6px); }
+.stats-grid-item { flex: 0 0 calc(50% - 6px); height: calc(50% - 6px); min-height: 0; margin: 3px; padding: 5px 2px; display: flex; flex-direction: column; justify-content: center; }
+.stats-item-value { font-size: 16px; margin: 0; }
+.workspace { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.carousel-row { flex: 1 1 auto; height: auto; min-height: 0; margin: 0 0 12px; }
+.carousel-container { display: block; height: 100%; }
+.carousel-slide { display: block; direction: rtl; }
+#photosSlide { padding: 0; }
+.photo-container { border-radius: 15px; }
+.photo-slide img { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; border-radius: 0; animation: none; }
+.photo-controls .photo-btn + .photo-btn { margin-right: 8px; }
+.photo-dots .photo-dot + .photo-dot { margin-right: 8px; }
+.bottom-row { direction: ltr; flex: 0 0 180px; display: flex; min-height: 0; }
+#piSlide, #sunWidget { direction: rtl; position: relative; width: 50%; height: 100%; flex: 1 1 0; min-width: 0; }
+#piSlide { margin-right: 12px; padding: 10px 12px; }
+#piSlide, #sunWidget { flex-basis: calc(50% - 6px); }
+.carousel-indicators { display: none; }
+#ps5Content .status-info { max-width: 480px; margin: 10% auto 0; }
+#ps5Content .status-value { font-size: 22px; }
+#piSlide .card-header { margin-bottom: 5px; }
+#piSlide .card-icon { font-size: 19px; }
+#piContent { display: block; padding: 0; }
+.pi-status-grid { display: flex; flex-wrap: wrap; gap: 0; margin: -3px; }
+.pi-info-card, .pi-metric-card { flex: 0 0 calc(33.333% - 6px); min-width: 0; margin: 3px; padding: 6px; }
+.pi-card-icon { font-size: 17px; margin-left: 6px; }
+.pi-card-label, .pi-metric-label { font-size: 10px; margin-bottom: 0; }
+.pi-card-value, .pi-metric-value { font-size: 12px; }
+.pi-metric-icon { font-size: 13px; margin: 0 0 0 4px; }
+.pi-metric-header { margin-bottom: 3px; }
+.pi-progress-bar { height: 4px; }
+.pi-offline { padding: 8px; }
+.pi-offline-icon { font-size: 26px; margin-bottom: 3px; }
+#sunWidget { padding: 14px 22px; }
+.sun-mini-arc { height: 72px; margin-bottom: 8px; }
+.sun-mini-arc-bg { height: 64px; border-top-left-radius: 100% 100%; border-top-right-radius: 100% 100%; }
+.sun-widget-times { font-size: 13px; }
+#ps5Slide { padding: 25px; }
+#ps5Content { display: block; padding: 0; }
+.status-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--border-color); }
+#photoContainer > .loading { height: 100%; text-align: center; }
+@media (max-width: 800px) {
+    .sidebar { width: 170px; flex-basis: 170px; }
+    .bottom-row { flex-basis: 220px; }
+    .pi-info-card, .pi-metric-card { flex-basis: calc(50% - 6px); }
+}

@@ -2,6 +2,20 @@
 
 All notable changes to iPad Dashboard will be documented in this file.
 
+## [2.2.0] - 2026-12-26
+
+### Changed
+- Redesigned the landscape layout with a stacked clock and weather sidebar, a titleless photo stage, and persistent Pi and sun cards.
+- Prioritize PS5 exclusively when the status endpoint reports `playing`; otherwise show the photo slideshow.
+
+### Fixed
+- Use backend photo paths and Pi CPU/memory fields; preserve weather when AQI data is unavailable.
+- Avoid duplicate refresh timers when the dashboard returns to the foreground.
+- Correct the displayed wind unit to km/h (Open-Meteo default).
+
+### Testing
+- Deterministic headless Chromium fixture regression; iPad/Safari device testing remains outstanding.
+
 ## [2.1.0] - 2026-12-25
 
 ### Added
