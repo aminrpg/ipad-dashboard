@@ -73,6 +73,14 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
             mem_cmd = "free | grep Mem | awk '{printf \"%.1f\", $3/$2 * 100}'"
             mem = subprocess.check_output(mem_cmd, shell=True, text=True).strip()
             
+            # Disk usage
+            disk_cmd = "df -h / | tail -1 | awk '{print $5}'"
+            disk = subprocess.check_output(disk_cmd, shell=True, text=True).strip()
+            
+            # Disk space info (used/total)
+            disk_space_cmd = "df -h / | tail -1 | awk '{print $3 \"/\" $2}'"
+            disk_space = subprocess.check_output(disk_space_cmd, shell=True, text=True).strip()
+            
             # Temperature (if available)
             try:
                 temp_cmd = "cat /sys/class/thermal/thermal_zone0/temp"
@@ -89,6 +97,8 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
                 'status': 'online',
                 'cpu': f"{cpu}%",
                 'memory': f"{mem}%",
+                'disk': disk,
+                'disk_space': disk_space,
                 'temperature': temp,
                 'uptime': uptime
             }

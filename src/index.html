@@ -1786,6 +1786,8 @@
         function renderPiStatus(data) {
             if (data.cpu_usage === undefined && data.cpu !== undefined) data.cpu_usage = data.cpu;
             if (data.memory_usage === undefined && data.memory !== undefined) data.memory_usage = data.memory;
+            if (data.disk_usage === undefined && data.disk !== undefined) data.disk_usage = data.disk;
+            
             var status = data.status || 'unknown';
             var statusDot = status === 'online' ? 
                 '<span class="status-indicator status-online"></span>' :
@@ -1794,17 +1796,16 @@
             var html = '<div class="pi-status-grid">';
             
             if (status === 'online') {
-                // Hostname & Uptime
-                if (data.hostname) {
-                    html += '<div class="pi-info-card">' +
-                        '<div class="pi-card-icon">🖥️</div>' +
-                        '<div class="pi-card-content">' +
-                            '<div class="pi-card-label">Hostname</div>' +
-                            '<div class="pi-card-value">' + data.hostname + '</div>' +
-                        '</div>' +
-                    '</div>';
-                }
+                // Server IP
+                html += '<div class="pi-info-card">' +
+                    '<div class="pi-card-icon">🌐</div>' +
+                    '<div class="pi-card-content">' +
+                        '<div class="pi-card-label">Server IP</div>' +
+                        '<div class="pi-card-value" id="serverIP">Loading...</div>' +
+                    '</div>' +
+                '</div>';
                 
+                // Uptime
                 if (data.uptime) {
                     html += '<div class="pi-info-card">' +
                         '<div class="pi-card-icon">⏱️</div>' +
@@ -1848,16 +1849,18 @@
                     '</div>';
                 }
                 
-                // Disk with progress bar
-                if (data.disk_usage) {
-                    var diskMatch = data.disk_usage.match(/(\d+(\.\d+)?)/);
+                // Disk with progress bar and space info
+                if (data.disk_usage || data.disk) {
+                    var diskUsage = data.disk_usage || data.disk;
+                    var diskMatch = diskUsage.match(/(\d+(\.\d+)?)/);
                     var diskValue = diskMatch ? parseFloat(diskMatch[1]) : 0;
                     var diskColor = diskValue > 80 ? '#ff5757' : diskValue > 60 ? '#fbbf24' : '#00d26a';
+                    var diskLabel = data.disk_space ? 'Disk (' + data.disk_space + ')' : 'Disk';
                     html += '<div class="pi-metric-card">' +
                         '<div class="pi-metric-header">' +
                             '<span class="pi-metric-icon">💿</span>' +
-                            '<span class="pi-metric-label">Disk</span>' +
-                            '<span class="pi-metric-value" style="color: ' + diskColor + '">' + data.disk_usage + '</span>' +
+                            '<span class="pi-metric-label">' + diskLabel + '</span>' +
+                            '<span class="pi-metric-value" style="color: ' + diskColor + '">' + diskUsage + '</span>' +
                         '</div>' +
                         '<div class="pi-progress-bar">' +
                             '<div class="pi-progress-fill" style="width: ' + diskValue + '%; background: ' + diskColor + '"></div>' +
@@ -1890,6 +1893,24 @@
             
             html += '</div>';
             document.getElementById('piContent').innerHTML = html;
+            
+            // Fetch server IP separately
+            if (status === 'online') {
+                fetch(API_BASE + '/api/server-ip')
+                    .then(function(response) { return response.json(); })
+                    .then(function(data) {
+                        var ipElement = document.getElementById('serverIP');
+                        if (ipElement && data.ip) {
+                            ipElement.textContent = data.ip;
+                        }
+                    })
+                    .catch(function() {
+                        var ipElement = document.getElementById('serverIP');
+                        if (ipElement) {
+                            ipElement.textContent = 'N/A';
+                        }
+                    });
+            }
         }
 
         // ========== PS5 Status ==========
