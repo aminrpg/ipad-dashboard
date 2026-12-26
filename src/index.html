@@ -4,6 +4,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>iPad Dashboard v2.2.0</title>
+    
+    <!-- iOS Web App Meta Tags -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Dashboard">
+    <meta name="mobile-web-app-capable" content="yes">
+    
+    <!-- Icons -->
+    <link rel="apple-touch-icon" href="/icons/icon-180.png">
+    <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
+    <link rel="manifest" href="/manifest.json">
+    
     <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet">
     <style>
         /* ========== CSS Variables for Theme ========== */
@@ -99,6 +111,45 @@
             letter-spacing: -0.5px;
         }
 
+        .header-controls {
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
+            gap: 8px;
+        }
+
+        .control-button {
+            width: 42px;
+            height: 42px;
+            border-radius: 10px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            cursor: pointer;
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
+            -webkit-box-align: center;
+            -webkit-align-items: center;
+            align-items: center;
+            -webkit-box-pack: center;
+            -webkit-justify-content: center;
+            justify-content: center;
+            font-size: 20px;
+            transition: all 0.3s ease;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        .control-button:hover {
+            background: var(--bg-card-hover);
+            transform: scale(1.05);
+        }
+
+        .control-button:active {
+            transform: scale(0.95);
+        }
+
+        /* Legacy class for backward compatibility */
         .theme-toggle {
             width: 42px;
             height: 42px;
@@ -1385,9 +1436,14 @@
         <!-- Header -->
         <div class="header">
             <div class="logo">iPad Dashboard v2.2.0</div>
-            <button class="theme-toggle" id="themeToggle" aria-label="Toggle theme">
-                <span id="themeIcon">🌙</span>
-            </button>
+            <div class="header-controls">
+                <button class="control-button" id="langToggle" aria-label="Toggle language">
+                    <span id="langIcon">EN</span>
+                </button>
+                <button class="control-button" id="themeToggle" aria-label="Toggle theme">
+                    <span id="themeIcon">🌙</span>
+                </button>
+            </div>
         </div>
 
         <div class="main-layout">
@@ -2108,11 +2164,87 @@
             }
         }
 
+        // ========== Language Toggle ==========
+        var currentLang = 'fa';
+        var translations = {
+            fa: {
+                title: 'iPad Dashboard v2.2.0',
+                loading: 'در حال بارگذاری...',
+                error: 'خطا در دریافت اطلاعات',
+                noPhotos: 'عکسی موجود نیست',
+                temp: 'دما',
+                feelsLike: 'احساس می‌شود',
+                humidity: 'رطوبت',
+                wind: 'باد',
+                pressure: 'فشار',
+                aqi: 'کیفیت هوا',
+                sunrise: 'طلوع',
+                sunset: 'غروب',
+                uvIndex: 'شاخص UV'
+            },
+            en: {
+                title: 'iPad Dashboard v2.2.0',
+                loading: 'Loading...',
+                error: 'Error loading data',
+                noPhotos: 'No photos available',
+                temp: 'Temperature',
+                feelsLike: 'Feels like',
+                humidity: 'Humidity',
+                wind: 'Wind',
+                pressure: 'Pressure',
+                aqi: 'Air Quality',
+                sunrise: 'Sunrise',
+                sunset: 'Sunset',
+                uvIndex: 'UV Index'
+            }
+        };
+
+        function initLanguage() {
+            var saved = localStorage.getItem('dashboard-lang');
+            if (saved && (saved === 'fa' || saved === 'en')) {
+                currentLang = saved;
+            }
+            applyLanguage();
+        }
+
+        function toggleLanguage() {
+            currentLang = currentLang === 'fa' ? 'en' : 'fa';
+            localStorage.setItem('dashboard-lang', currentLang);
+            applyLanguage();
+            
+            // Refresh data to apply language
+            fetchWeather();
+        }
+
+        function applyLanguage() {
+            var html = document.documentElement;
+            var langIcon = document.getElementById('langIcon');
+            var logo = document.querySelector('.logo');
+            
+            if (currentLang === 'en') {
+                html.setAttribute('dir', 'ltr');
+                html.setAttribute('lang', 'en');
+                langIcon.textContent = 'FA';
+                logo.textContent = translations.en.title;
+            } else {
+                html.setAttribute('dir', 'rtl');
+                html.setAttribute('lang', 'fa');
+                langIcon.textContent = 'EN';
+                logo.textContent = translations.fa.title;
+            }
+        }
+
+        function t(key) {
+            return translations[currentLang][key] || key;
+        }
+
         // ========== Initialization ==========
         function init() {
             initTheme();
+            initLanguage();
             
             document.getElementById('themeToggle').addEventListener('click', toggleTheme);
+            document.getElementById('langToggle').addEventListener('click', toggleLanguage);
             
             // Initialize clock marks
             initClockMarks();
