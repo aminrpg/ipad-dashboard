@@ -16,6 +16,13 @@ fi
 echo "✅ Python 3 found"
 echo ""
 
+# The standalone client writes psn_config.json in its working directory.
+# Refuse to touch an existing config or symlink.
+if [ -e psn_config.json ] || [ -L psn_config.json ]; then
+    echo "❌ psn_config.json already exists; leaving it unchanged. Run from a new private directory."
+    exit 1
+fi
+
 # Install requests if not installed
 echo "📦 Checking dependencies..."
 python3 -c "import requests" 2>/dev/null
@@ -62,22 +69,11 @@ python3 "$PROJECT_DIR/src/psn_api.py" "$NPSSO_TOKEN"
 if [ $? -eq 0 ]; then
     echo ""
     echo "════════════════════════════════════════════════════════════════"
-    echo "✅ PSN API configured successfully!"
-    echo "════════════════════════════════════════════════════════════════"
-    echo ""
-    echo "📋 Next steps:"
-    echo ""
-    echo "1. Update backend to use PSN API:"
-    echo "   cp backend_with_psn.py backend.py"
-    echo ""
-    echo "2. Restart server:"
-    echo "   ./stop.sh"
-    echo "   ./start.sh"
-    echo ""
-    echo "3. Test PSN endpoint:"
-    echo "   curl http://localhost:8888/api/psn-status"
-    echo ""
-    echo "4. Update frontend to use /api/psn-status instead of /api/ps5-status"
+    echo "✅ Standalone PSN client command completed."
+    echo "   This does not confirm authentication: the client can return error status with exit code 0."
+    echo "   PSN is not integrated into the active backend.py or current dashboard."
+    echo "   No backend files were replaced. Review the client output above."
+    echo "   The client may have written psn_config.json in the current directory."
     echo ""
     echo "════════════════════════════════════════════════════════════════"
     echo ""

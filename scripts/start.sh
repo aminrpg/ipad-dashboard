@@ -38,5 +38,6 @@ echo "━━━━━━━━━━━━━━━━━━━━━━━━�
 echo ""
 
 # Start the server
-cd "$SRC_DIR"
-python3 backend.py
+cd "$SRC_DIR" || exit 1
+export IPAD_DASHBOARD_PROJECT="$PROJECT_DIR"
+exec python3 backend.py

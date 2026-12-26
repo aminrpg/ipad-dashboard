@@ -60,14 +60,16 @@ class FlowTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn('Files copied successfully', result.stdout)
 
-    def test_stop_invokes_broad_process_match(self):
+    def test_stop_without_managed_process_reports_systemd_guidance(self):
         base = Path(tempfile.mkdtemp(prefix='dashboard-stop-test-', dir=SCRATCH))
-        fake(base, 'pkill', 'printf "%s\\n" "$*" > "$CALL_LOG"; exit 1')
-        env = {**os.environ, 'PATH': str(base) + ':' + os.environ['PATH'], 'CALL_LOG': str(base / 'calls')}
-        result = subprocess.run(['bash', str(ROOT / 'scripts/stop.sh')], text=True, capture_output=True, env=env)
-        self.assertEqual(result.returncode, 0)
-        self.assertEqual((base / 'calls').read_text().strip(), '-f python3.*backend.py')
-        self.assertIn('No running server found', result.stdout)
+        (base / 'scripts').mkdir()
+        (base / 'src').mkdir()
+        import shutil
+        shutil.copy2(ROOT / 'scripts/stop.sh', base / 'scripts/stop.sh')
+        result = subprocess.run(['bash', str(base / 'scripts/stop.sh')], text=True, capture_output=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('No project-managed manual server found', result.stdout)
+        self.assertIn('systemctl stop ipad-dashboard.service', result.stdout)
 
 if __name__ == '__main__':
     unittest.main()
