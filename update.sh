@@ -15,7 +15,7 @@ p.add_argument('--yes', action='store_true')
 a = p.parse_args(sys.argv[2:])
 ROOT = a.install_dir.absolute()
 STATE = '.ipad-dashboard-update-state.json'
-ALLOWED = {'update.sh', 'VERSION', 'README.md', 'requirements.txt',
+ALLOWED = {'update.sh', 'VERSION', 'README.md', 'requirements.txt', 'config.example.json',
            'src/backend.py', 'src/backend_fixed.py', 'src/backend_with_psn.py', 'src/index.html',
            'src/dashboard-layout.css', 'src/ps5_scanner.py', 'src/psn_api.py',
            'src/psn_api_psnawp.py', 'src/weather_api_v2.py', 'src/icons/icon.svg',
@@ -23,7 +23,7 @@ ALLOWED = {'update.sh', 'VERSION', 'README.md', 'requirements.txt',
            'scripts/start.sh', 'scripts/stop.sh', 'scripts/setup.sh', 'scripts/setup_psn.sh',
            'scripts/install_dependencies.sh', 'scripts/install_qrcode.sh',
            'scripts/install_service.sh', 'scripts/uninstall_service.sh', 'scripts/deploy.sh'}
-REQUIRED = {'update.sh', 'VERSION', 'src/index.html', 'src/backend.py', 'scripts/start.sh'}
+REQUIRED = {'config.example.json', 'update.sh', 'VERSION', 'src/index.html', 'src/backend.py', 'scripts/start.sh'}
 # Only explicit application code paths may be adopted during first migration.
 MIGRATABLE = {name for name in ALLOWED if name.startswith(('src/', 'scripts/')) and name != 'update.sh'} | {'VERSION'}
 INPUT = os.fdopen(3, 'r')

@@ -62,6 +62,25 @@ class SetupSecurityTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertFalse((self.home / 'ipad-dashboard').exists())
             self.assertFalse((self.home / 'escaped').exists())
+    def test_rejects_missing_template_even_with_consistent_manifest(self):
+        buf = io.BytesIO()
+        with tarfile.open(self.archive, 'r:gz') as src:
+            files = {m.name: src.extractfile(m).read() for m in src}
+        files.pop('ipad-dashboard/config.example.json')
+        manifest_name = 'ipad-dashboard/release-manifest.json'
+        manifest = json.loads(files[manifest_name])
+        manifest['files'].pop('config.example.json')
+        files[manifest_name] = json.dumps(manifest).encode()
+        with tarfile.open(fileobj=buf, mode='w:gz') as dst:
+            for name, data in files.items():
+                info = tarfile.TarInfo(name); info.size = len(data)
+                dst.addfile(info, io.BytesIO(data))
+        self.serve(buf.getvalue())
+        result = self.run_setup()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Invalid release layout', result.stderr)
+        self.assertFalse((self.home / 'ipad-dashboard').exists())
+
     def test_rejects_manifest_checksum_tampering(self):
         buf = io.BytesIO()
         with tarfile.open(self.archive, 'r:gz') as src, tarfile.open(fileobj=buf, mode='w:gz') as dst:

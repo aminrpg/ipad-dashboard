@@ -46,7 +46,7 @@ class PackagingTests(unittest.TestCase):
         # The test module may be present as an uncommitted new file.
         test_dir = cls.snapshot / 'tests'
         test_dir.mkdir()
-        archive = subprocess.run(['git', 'archive', os.environ.get('RELEASE_TEST_TREE', 'HEAD'), 'VERSION', 'update.sh', 'README.md', 'requirements.txt', 'src', 'scripts'], cwd=ROOT, check=True, capture_output=True).stdout
+        archive = subprocess.run(['git', 'archive', os.environ.get('RELEASE_TEST_TREE', 'HEAD'), 'VERSION', 'update.sh', 'README.md', 'requirements.txt', 'config.example.json', 'src', 'scripts'], cwd=ROOT, check=True, capture_output=True).stdout
         with tarfile.open(fileobj=io.BytesIO(archive)) as tf:
             tf.extractall(cls.snapshot, filter='data')
         shutil.copy2(ROOT / 'tests/test_updater.py', test_dir / 'test_updater.py')
@@ -68,6 +68,16 @@ class PackagingTests(unittest.TestCase):
         output = self.case / name
         proc = subprocess.run(['python3', str(BUILDER), '--source', str(self.snapshot), '--tag', tag, '--output', str(output)], text=True, capture_output=True)
         return proc, output
+
+    def test_builder_rejects_missing_template(self):
+        source = self.case / 'missing-template'
+        shutil.copytree(self.snapshot, source)
+        (source / 'config.example.json').rename(source / 'config.example.saved')
+        output = self.case / 'missing.tar.gz'
+        result = subprocess.run(['python3', str(BUILDER), '--source', str(source), '--tag', 'v2.2.1', '--output', str(output)], capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Missing required release file: config.example.json', result.stderr)
+        self.assertFalse(output.exists())
 
     def test_invalid_release_tags_fail_closed(self):
         for tag in ('v01.2.3', 'v1.2.3-', 'v1.2.3-..', 'v1.2.3+foo..bar', 'v1.2.3-01'):
@@ -128,7 +138,8 @@ class PackagingTests(unittest.TestCase):
             self.assertTrue({'src/manifest.json', 'src/icons/icon-180.png', 'src/icons/icon-192.png', 'src/icons/icon-512.png'} <= set(content))
             self.assertEqual(manifest['files'], {k: hashlib.sha256(v).hexdigest() for k, v in content.items()})
             self.assertTrue({'update.sh', 'src/index.html', 'src/backend.py', 'scripts/start.sh', 'src/dashboard-layout.css', 'requirements.txt'} <= set(content))
-            self.assertFalse(any('photos/' in n or 'config' in n.lower() for n in content))
+            self.assertEqual(content['config.example.json'], (self.snapshot / 'config.example.json').read_bytes())
+            self.assertFalse(any('photos/' in n or ('config' in n.lower() and n != 'config.example.json') for n in content))
             self.assertTrue(all(m.mode & 0o111 for m in members if m.name.endswith('.sh')))
         proc2, output2 = self.build(name='second.tar.gz')
         self.assertEqual(proc2.returncode, 0, proc2.stderr)
@@ -147,6 +158,7 @@ class PackagingTests(unittest.TestCase):
         shutil.copytree(self.snapshot, source)
         (source / 'src/photos').mkdir(exist_ok=True)
         (source / 'src/photos/private.jpg').write_bytes(b'PRIVATE_MARKER')
+        (source / 'config.json').write_bytes(b'PRIVATE_MARKER')
         (source / 'src/ps5_config.json').write_bytes(b'PRIVATE_MARKER')
         (source / '.env').write_bytes(b'PRIVATE_MARKER')
         output = self.case / 'clean.tar.gz'

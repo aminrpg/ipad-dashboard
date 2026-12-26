@@ -46,6 +46,16 @@ class SetupReleaseTests(unittest.TestCase):
             install = home / 'ipad-dashboard'
             self.assertTrue((install / 'src/backend.py').is_file())
             self.assertTrue((install / 'update.sh').is_file())
+            self.assertEqual((install / 'config.example.json').read_bytes(), (ROOT / 'config.example.json').read_bytes())
+            self.assertFalse((install / 'config.json').exists())
+            copy_config = "from pathlib import Path; data = Path('config.example.json').read_bytes(); f = open('config.json', 'xb'); f.write(data); f.close()"
+            first = subprocess.run(['python3', '-c', copy_config], cwd=install, capture_output=True, text=True)
+            self.assertEqual(first.returncode, 0, first.stderr)
+            self.assertEqual(json.loads((install / 'config.json').read_bytes()), json.loads((ROOT / 'config.example.json').read_bytes()))
+            (install / 'config.json').write_bytes(b'personal settings')
+            second = subprocess.run(['python3', '-c', copy_config], cwd=install, capture_output=True, text=True)
+            self.assertNotEqual(second.returncode, 0)
+            self.assertEqual((install / 'config.json').read_bytes(), b'personal settings')
             self.assertFalse((install / 'ipad-dashboard').exists())
             self.assertEqual((install / 'VERSION').read_text().strip(), '2.2.1')
             version = subprocess.run(['python3', '-c', 'import backend; print(backend.VERSION)'], cwd=install / 'src', env={**os.environ, 'PYTHONDONTWRITEBYTECODE': '1'}, text=True, capture_output=True)

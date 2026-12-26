@@ -93,6 +93,7 @@ class LegacyUpgrade(unittest.TestCase):
             self.assertIn('VERSION', transcript.decode(errors='replace'))
             self.assertIn('previous: v2.2.0', transcript.decode(errors='replace'))
             self.assertEqual((install / 'VERSION').read_bytes(), b'2.2.1\n')
+            self.assertEqual((install / 'config.example.json').read_bytes(), (ROOT / 'config.example.json').read_bytes())
             self.assertEqual((install / 'update.sh').read_bytes(), (ROOT / 'update.sh').read_bytes())
             for name, digest in before.items():
                 if name.startswith('src/photos/') or name in ('config.json', '.config.json', 'src/ps5_config.json', 'src/.ps5 settings.json'):

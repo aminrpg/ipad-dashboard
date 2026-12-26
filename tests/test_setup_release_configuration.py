@@ -69,6 +69,11 @@ class SetupConfigurationTests(unittest.TestCase):
                 for _ in range(2):
                     result = subprocess.run(command, capture_output=True, text=True, timeout=30, env=env)
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertTrue((install / 'config.example.json').is_file(), 'release template was not installed')
+                    self.assertEqual((install / 'config.example.json').read_bytes(), (ROOT / 'config.example.json').read_bytes())
+                    state = json.loads((install / '.ipad-dashboard-update-state.json').read_text())
+                    self.assertEqual(state['files']['config.example.json'], hashlib.sha256((ROOT / 'config.example.json').read_bytes()).hexdigest())
+                    self.assertNotIn('config.json', state['files'])
                     for name, data in private.items():
                         self.assertEqual((install / name).read_bytes(), data)
                     if case == 'absent':
@@ -77,6 +82,43 @@ class SetupConfigurationTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
             thread.join()
+
+    def test_previous_v221_updater_rejects_template_and_separate_updater_migrates(self):
+        base = Path(tempfile.mkdtemp(prefix='previous-updater-', dir=os.environ.get('TMPDIR', '/opt/data/cache/scratch')))
+        archive = base / 'candidate.tar.gz'
+        build = subprocess.run(['python3', str(ROOT / 'release_package.py'), '--tag', 'v2.2.1', '--output', str(archive)], capture_output=True, text=True)
+        self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
+        previous = subprocess.run(['git', 'show', 'c7f3659:update.sh'], cwd=ROOT, capture_output=True, check=True).stdout
+        server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Routes)
+        thread = threading.Thread(target=server.serve_forever, daemon=True); thread.start()
+        url = 'http://127.0.0.1:%d' % server.server_port
+        Routes.routes = {'/release': json.dumps({'tag_name': 'v2.2.1', 'assets': [
+            {'name': 'ipad-dashboard.tar.gz', 'browser_download_url': url + '/archive'}]}).encode(), '/archive': archive.read_bytes()}
+        install = base / 'install'; (install / 'src/photos').mkdir(parents=True)
+        (install / 'config.json').write_bytes(b'private settings')
+        (install / 'src/photos/private.jpg').write_bytes(b'private photo')
+        old = install / 'update.sh'; old.write_bytes(previous); old.chmod(0o755)
+        state = {'format': 1, 'version': 'v2.2.1', 'files': {'update.sh': hashlib.sha256(previous).hexdigest()}}
+        (install / '.ipad-dashboard-update-state.json').write_text(json.dumps(state))
+        bins = base / 'bin'; bins.mkdir()
+        systemctl = bins / 'systemctl'; systemctl.write_text('#!/bin/sh\nexit 1\n'); systemctl.chmod(0o755)
+        env = {**os.environ, 'PATH': str(bins) + ':' + os.environ['PATH']}
+        def command(script):
+            return ['bash', str(script), '--install-dir', str(install), '--release-api', url + '/release', '--yes']
+        try:
+            rejected = subprocess.run(command(old), capture_output=True, text=True, timeout=30, env=env)
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn('Unapproved release file: config.example.json', rejected.stderr)
+            self.assertEqual(old.read_bytes(), previous)
+            self.assertEqual(json.loads((install / '.ipad-dashboard-update-state.json').read_text()), state)
+            migrated = subprocess.run(command(ROOT / 'update.sh'), capture_output=True, text=True, timeout=30, env=env)
+            self.assertEqual(migrated.returncode, 0, migrated.stdout + migrated.stderr)
+            self.assertEqual(old.read_bytes(), (ROOT / 'update.sh').read_bytes())
+            self.assertEqual((install / 'config.example.json').read_bytes(), (ROOT / 'config.example.json').read_bytes())
+            self.assertEqual((install / 'config.json').read_bytes(), b'private settings')
+            self.assertEqual((install / 'src/photos/private.jpg').read_bytes(), b'private photo')
+        finally:
+            server.shutdown(); server.server_close(); thread.join()
 
     def test_setup_accepts_template_without_creating_or_overwriting_user_config(self):
         base = Path(tempfile.mkdtemp(prefix='setup-config-', dir=os.environ.get('TMPDIR', '/opt/data/cache/scratch')))

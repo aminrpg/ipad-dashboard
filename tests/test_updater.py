@@ -53,8 +53,10 @@ class UpdaterTests(unittest.TestCase):
         systemctl.write_text('#!/bin/sh\nexit 1\n')
         systemctl.chmod(0o755)
         self.env = {**os.environ, 'PATH': str(self.bin) + ':' + os.environ['PATH']}
-    def release(self, version='v2.2.0', files=None, extra=None, asset_name='ipad-dashboard.tar.gz'):
+    def release(self, version='v2.2.0', files=None, extra=None, asset_name='ipad-dashboard.tar.gz', include_template=True):
         files = dict(files or {'src/index.html': b'new dashboard', 'src/backend.py': b'new backend', 'scripts/start.sh': b'#!/bin/bash\n', 'update.sh': b'#!/bin/bash\n'})
+        if include_template:
+            files.setdefault('config.example.json', b'{}\n')
         files.setdefault('VERSION', (version[1:] + '\n').encode())
         manifest = {'version': version, 'files': {k: hashlib.sha256(v).hexdigest() for k, v in files.items()}}
         stream = io.BytesIO()
@@ -68,6 +70,45 @@ class UpdaterTests(unittest.TestCase):
         Handler.routes = {'/latest': json.dumps({'tag_name': 'v2.2.0', 'assets': [{'name': asset_name, 'browser_download_url': self.url + '/asset'}]}).encode(), '/asset': stream.getvalue()}
     def run_update(self, *args, env=None):
         return subprocess.run(['bash', str(ROOT / 'update.sh'), '--install-dir', str(self.install), '--release-api', self.url + '/latest', '--yes', *args], text=True, capture_output=True, timeout=20, env=env or self.env)
+    def test_rejects_release_without_template_before_writes(self):
+        self.release(include_template=False)
+        proc = self.run_update()
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn('Invalid release layout', proc.stderr)
+        self.assertEqual(list(self.install.iterdir()), [])
+
+    def test_unmanaged_template_is_preserved_and_untracked(self):
+        (self.install / 'config.example.json').write_bytes(b'custom example')
+        self.release()
+        proc = self.run_update()
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertEqual((self.install / 'config.example.json').read_bytes(), b'custom example')
+        state = json.loads((self.install / '.ipad-dashboard-update-state.json').read_text())
+        self.assertNotIn('config.example.json', state['files'])
+
+    def test_managed_template_update_retains_backup(self):
+        self.release()
+        first = self.run_update()
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.release(files={'src/index.html': b'new dashboard', 'src/backend.py': b'new backend', 'scripts/start.sh': b'#!/bin/bash\n', 'update.sh': b'#!/bin/bash\n', 'config.example.json': b'{"new": true}\n'})
+        second = self.run_update()
+        self.assertEqual(second.returncode, 0, second.stdout + second.stderr)
+        self.assertEqual((self.install / 'config.example.json').read_bytes(), b'{"new": true}\n')
+        backups = list(self.home.glob('ipad-dashboard-update-*/backup/config.example.json'))
+        self.assertEqual(len(backups), 1)
+        self.assertEqual(backups[0].read_bytes(), b'{}\n')
+
+    def test_managed_template_conflict_is_not_overwritten(self):
+        self.release()
+        first = self.run_update()
+        self.assertEqual(first.returncode, 0, first.stderr)
+        (self.install / 'config.example.json').write_bytes(b'local changes')
+        self.release(files={'src/index.html': b'changed', 'src/backend.py': b'new backend', 'scripts/start.sh': b'#!/bin/bash\n', 'update.sh': b'#!/bin/bash\n', 'config.example.json': b'{"changed": true}\n'})
+        result = self.run_update()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual((self.install / 'config.example.json').read_bytes(), b'local changes')
+        self.assertEqual((self.install / 'src/index.html').read_bytes(), b'new dashboard')
+
     def test_fresh_install_preserves_user_data(self):
         (self.install / 'src/photos').mkdir(parents=True)
         (self.install / 'src/photos/secret.jpg').write_bytes(b'private photo')

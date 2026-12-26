@@ -12,7 +12,7 @@ import tarfile
 
 # Keep in sync with update.sh's ALLOWED. Never discover files by globbing.
 ALLOWED = (
-    'update.sh', 'VERSION', 'README.md', 'requirements.txt',
+    'update.sh', 'VERSION', 'README.md', 'requirements.txt', 'config.example.json',
     'src/backend.py', 'src/backend_fixed.py', 'src/backend_with_psn.py',
     'src/index.html', 'src/dashboard-layout.css', 'src/ps5_scanner.py',
     'src/psn_api.py', 'src/psn_api_psnawp.py', 'src/weather_api_v2.py',
@@ -22,7 +22,7 @@ ALLOWED = (
     'scripts/install_qrcode.sh', 'scripts/install_service.sh',
     'scripts/uninstall_service.sh', 'scripts/deploy.sh',
 )
-REQUIRED = {'update.sh', 'VERSION', 'src/index.html', 'src/backend.py', 'scripts/start.sh',
+REQUIRED = {'config.example.json', 'update.sh', 'VERSION', 'src/index.html', 'src/backend.py', 'scripts/start.sh',
             'src/dashboard-layout.css', 'src/icons/icon.svg', 'src/icons/icon-180.png',
             'src/icons/icon-192.png', 'src/icons/icon-512.png', 'src/manifest.json', 'requirements.txt'}
 TAG = re.compile(r'v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?\Z')
