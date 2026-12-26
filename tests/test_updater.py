@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""End-to-end updater tests. All fixtures are retained; no cleanup/deletion."""
+import hashlib
+import http.server
+import io
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tarfile
+import tempfile
+import threading
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRATCH = Path(os.environ.get('UPDATER_TEST_SCRATCH', '/opt/data/cache/scratch'))
+SCRATCH.mkdir(parents=True, exist_ok=True)
+RUN = Path(tempfile.mkdtemp(prefix='updater-tests-', dir=SCRATCH))
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    routes = {}
+    def do_GET(self):
+        data = self.routes.get(self.path)
+        self.send_response(200 if data is not None else 404)
+        self.end_headers()
+        if data is not None:
+            self.wfile.write(data)
+    def log_message(self, *args):
+        pass
+
+class UpdaterTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.http = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        cls.thread = threading.Thread(target=cls.http.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.url = 'http://127.0.0.1:%d' % cls.http.server_port
+        print('Retained test fixtures:', RUN, flush=True)
+    @classmethod
+    def tearDownClass(cls):
+        cls.http.shutdown()
+        cls.http.server_close()
+    def setUp(self):
+        self.home = Path(tempfile.mkdtemp(prefix='case-', dir=RUN))
+        self.install = self.home / 'install'
+        self.install.mkdir()
+    def release(self, version='v2.2.0', files=None, extra=None, asset_name='ipad-dashboard.tar.gz'):
+        files = files or {'src/index.html': b'new dashboard', 'src/backend.py': b'new backend', 'scripts/start.sh': b'#!/bin/bash\n', 'update.sh': b'#!/bin/bash\n'}
+        manifest = {'version': version, 'files': {k: hashlib.sha256(v).hexdigest() for k, v in files.items()}}
+        stream = io.BytesIO()
+        with tarfile.open(fileobj=stream, mode='w:gz') as tf:
+            for name, data in {'release-manifest.json': json.dumps(manifest).encode(), **files}.items():
+                info = tarfile.TarInfo('ipad-dashboard/' + name); info.size = len(data)
+                tf.addfile(info, io.BytesIO(data))
+            if extra:
+                info, data = extra
+                tf.addfile(info, io.BytesIO(data) if data is not None else None)
+        Handler.routes = {'/latest': json.dumps({'tag_name': 'v2.2.0', 'assets': [{'name': asset_name, 'browser_download_url': self.url + '/asset'}]}).encode(), '/asset': stream.getvalue()}
+    def run_update(self, *args, env=None):
+        return subprocess.run(['bash', str(ROOT / 'update.sh'), '--install-dir', str(self.install), '--release-api', self.url + '/latest', '--yes', *args], text=True, capture_output=True, timeout=20, env=env)
+    def test_fresh_install_preserves_user_data(self):
+        (self.install / 'src/photos').mkdir(parents=True)
+        (self.install / 'src/photos/secret.jpg').write_bytes(b'private photo')
+        (self.install / 'src/ps5_config.json').write_text('private ps5')
+        (self.install / 'config.json').write_text('private config')
+        (self.install / 'unknown.txt').write_text('private')
+        self.release()
+        proc = self.run_update()
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertEqual((self.install / 'src/index.html').read_bytes(), b'new dashboard')
+        self.assertEqual((self.install / 'src/photos/secret.jpg').read_bytes(), b'private photo')
+        self.assertEqual((self.install / 'src/ps5_config.json').read_text(), 'private ps5')
+        self.assertEqual((self.install / 'config.json').read_text(), 'private config')
+        self.assertEqual((self.install / 'unknown.txt').read_text(), 'private')
+        self.assertTrue(os.access(self.install / 'update.sh', os.X_OK))
+
+    def test_self_update_when_running_installed_executable(self):
+        self.release()
+        first = self.run_update(); self.assertEqual(first.returncode, 0, first.stderr)
+        installed = self.install / 'update.sh'
+        shutil.copy2(ROOT / 'update.sh', installed)
+        state_path = self.install / '.ipad-dashboard-update-state.json'
+        state = json.loads(state_path.read_text())
+        state['files']['update.sh'] = hashlib.sha256(installed.read_bytes()).hexdigest()
+        state_path.write_text(json.dumps(state))
+        files = {'src/index.html': b'new dashboard', 'src/backend.py': b'new backend', 'scripts/start.sh': b'#!/bin/bash\n', 'update.sh': b'#!/bin/bash\necho new version\n'}
+        self.release(files=files)
+        proc = subprocess.run([str(installed), '--release-api', self.url + '/latest', '--yes'], text=True, capture_output=True, timeout=20)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(installed.read_bytes(), files['update.sh'])
+        self.assertTrue(os.access(installed, os.X_OK))
+
+    def test_nonexecuting_updated_scripts_are_made_executable(self):
+        self.release()
+        first = self.run_update(); self.assertEqual(first.returncode, 0, first.stderr)
+        start = self.install / 'scripts/start.sh'
+        start.chmod(0o644)
+        second = self.run_update()
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertTrue(os.access(start, os.X_OK))
+
+    def test_existing_matching_updater_is_made_executable(self):
+        self.release()
+        updater = self.install / 'update.sh'
+        updater.write_bytes(b'#!/bin/bash\n')
+        updater.chmod(0o644)
+        proc = self.run_update()
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertTrue(os.access(updater, os.X_OK))
+
+    def test_first_update_with_modified_updater_keeps_updater(self):
+        updater = self.install / 'update.sh'
+        updater.write_text('local old updater')
+        updater.chmod(0o755)
+        self.release()
+        proc = self.run_update()
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(updater.read_text(), 'local old updater')
+        self.assertEqual((self.install / 'src/index.html').read_bytes(), b'new dashboard')
+        self.assertIn('updater', proc.stdout.lower())
+
+    def test_unmanaged_conflict_never_overwritten(self):
+        (self.install / 'src').mkdir()
+        (self.install / 'src/index.html').write_text('my custom dashboard')
+        self.release()
+        proc = self.run_update()
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn('Unmanaged or locally modified', proc.stderr)
+        self.assertEqual((self.install / 'src/index.html').read_text(), 'my custom dashboard')
+        self.assertFalse((self.install / 'src/backend.py').exists())
+
+    def test_invalid_checksum_is_rejected_before_writes(self):
+        self.release()
+        archive = Handler.routes['/asset']
+        source = io.BytesIO(archive); dest = io.BytesIO()
+        with tarfile.open(fileobj=source, mode='r:gz') as old, tarfile.open(fileobj=dest, mode='w:gz') as new:
+            for member in old:
+                data = old.extractfile(member).read()
+                if member.name.endswith('/src/index.html'):
+                    data = b'tampered'; member.size = len(data)
+                new.addfile(member, io.BytesIO(data))
+        Handler.routes['/asset'] = dest.getvalue()
+        proc = self.run_update()
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn('Checksum mismatch', proc.stderr)
+        self.assertEqual(list(self.install.iterdir()), [])
+
+    def test_reject_version_mismatch_before_writes(self):
+        self.release(version='v9.9.9')
+        proc = self.run_update()
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn('version mismatch', proc.stderr)
+        self.assertEqual(list(self.install.iterdir()), [])
+
+    def test_reject_archive_traversal_and_symlinks(self):
+        for name, typ, data in [('../../outside', tarfile.REGTYPE, b'bad'), ('ipad-dashboard/evil', tarfile.SYMTYPE, None)]:
+            with self.subTest(name=name):
+                info = tarfile.TarInfo(name); info.type = typ
+                if data is not None: info.size = len(data)
+                else: info.linkname = '../../outside'
+                self.release(extra=(info, data))
+                proc = self.run_update()
+                self.assertNotEqual(proc.returncode, 0, proc.stdout)
+                self.assertEqual(list(self.install.iterdir()), [])
+                self.assertFalse((self.home / 'outside').exists())
+
+    def test_reject_extra_data_files_in_release(self):
+        info = tarfile.TarInfo('ipad-dashboard/src/photos/private.jpg')
+        info.size = 1
+        self.release(extra=(info, b'x'))
+        proc = self.run_update()
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn('Unapproved release file', proc.stderr)
+        self.assertEqual(list(self.install.iterdir()), [])
+
+    def test_reject_wrong_asset_and_http_failure(self):
+        self.release(asset_name='wrong.tar.gz')
+        proc = self.run_update()
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn('exactly one', proc.stderr)
+        Handler.routes = {}
+        proc = self.run_update()
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertEqual(list(self.install.iterdir()), [])
+
+    def test_destination_symlink_rejected(self):
+        outside = self.home / 'external'; outside.mkdir()
+        (self.install / 'src').symlink_to(outside, target_is_directory=True)
+        self.release()
+        proc = self.run_update()
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn('Symlink', proc.stderr)
+        self.assertEqual(list(outside.iterdir()), [])
+
+    def test_hardlinked_destination_is_rejected_without_modifying_other_file(self):
+        self.release()
+        first = self.run_update(); self.assertEqual(first.returncode, 0, first.stderr)
+        outside = self.home / 'outside.txt'
+        os.link(self.install / 'src/index.html', outside)
+        files = {'src/index.html': b'changed', 'src/backend.py': b'new backend', 'scripts/start.sh': b'#!/bin/bash\n', 'update.sh': b'#!/bin/bash\n'}
+        self.release(files=files)
+        proc = self.run_update()
+        self.assertNotEqual(proc.returncode, 0, proc.stdout)
+        self.assertEqual(outside.read_bytes(), b'new dashboard')
+
+    def test_previous_version_is_not_lost_when_release_drops_managed_file(self):
+        files = {'src/index.html': b'new dashboard', 'src/backend.py': b'new backend', 'scripts/start.sh': b'#!/bin/bash\n', 'update.sh': b'#!/bin/bash\n', 'requirements.txt': b'old dependency'}
+        self.release(files=files)
+        first = self.run_update(); self.assertEqual(first.returncode, 0, first.stderr)
+        files.pop('requirements.txt')
+        self.release(files=files)
+        second = self.run_update(); self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual((self.install / 'requirements.txt').read_bytes(), b'old dependency')
+        files['requirements.txt'] = b'new dependency'
+        self.release(files=files)
+        third = self.run_update(); self.assertEqual(third.returncode, 0, third.stderr)
+        self.assertEqual((self.install / 'requirements.txt').read_bytes(), b'new dependency')
+
+    def test_managed_second_update_keeps_backups(self):
+        self.release()
+        first = self.run_update(); self.assertEqual(first.returncode, 0, first.stderr)
+        files = {'src/index.html': b'newer dashboard', 'src/backend.py': b'new backend', 'scripts/start.sh': b'#!/bin/bash\n', 'update.sh': b'#!/bin/bash\n'}
+        self.release(files=files)
+        second = self.run_update(); self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual((self.install / 'src/index.html').read_bytes(), b'newer dashboard')
+        backups = list(self.home.glob('ipad-dashboard-update-*/backup/src/index.html'))
+        self.assertEqual(len(backups), 1)
+        self.assertEqual(backups[0].read_bytes(), b'new dashboard')
+        state = json.loads((self.install / '.ipad-dashboard-update-state.json').read_text())
+        self.assertEqual(state['version'], 'v2.2.0')
+
+    def test_systemd_detection_never_restarts_service(self):
+        bin_dir = self.home / 'bin'; bin_dir.mkdir()
+        command = bin_dir / 'systemctl'
+        command.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "' + str(self.home / 'calls') + '"\nexit 0\n')
+        command.chmod(0o755)
+        self.release()
+        proc = self.run_update(env={**os.environ, 'PATH': str(bin_dir) + ':' + os.environ['PATH']})
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn('Active systemd service detected', proc.stdout)
+        self.assertEqual((self.home / 'calls').read_text().splitlines(), ['is-active --quiet ipad-dashboard.service'])
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)
