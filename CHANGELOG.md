@@ -4,9 +4,11 @@ All notable changes to iPad Dashboard will be documented in this file.
 
 ## [2.2.0] - 2026-12-26 (local, unpublished source)
 
-This entry describes the current local source, not a verified published release or updated release asset. Updater and release packaging integration remain pending.
+This entry describes the current local source, not a verified published release or updated release asset. The updater, scripts and manifest-based release builder are present locally; no v2.2.0 release or tag is created by these changes.
 
 ### Changed
+- Add a manifest-based updater with retained staging/backups and interactive approval for unmanaged code migration; unmanaged legacy updaters remain untouched.
+- Add a reproducible release builder and harden service, process, setup and deployment scripts; see [README.md](README.md#updating-and-release-safety) for limitations and release safety.
 - Redesigned the landscape layout with a stacked clock and weather sidebar, a titleless photo stage, and persistent Pi and sun cards.
 - Prioritize PS5 exclusively when the status endpoint reports `playing`; otherwise show the photo slideshow.
 

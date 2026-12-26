@@ -16,7 +16,7 @@ From the repository root:
 # Ctrl+C stops this foreground server
 ```
 
-The launcher executes `src/backend.py`, which also works directly as `python3 src/backend.py`. It serves HTTP on port 8888 on all interfaces; use only a trusted network. Add to Home Screen in Safari if desired. The service installer and other scripts are under revision: check their final implementation and installation effects before running them.
+The launcher executes `src/backend.py`, which also works directly as `python3 src/backend.py`. It serves HTTP on port 8888 on all interfaces; use only a trusted network. Add to Home Screen in Safari if desired. See [Scripts and service](#scripts-and-service) for operating and installation side effects.
 
 Copy JPG, JPEG, PNG or GIF photos to `src/photos/`. The backend lists them via `/api/photos`, and serves them as `/photos/...`. An empty folder or an API failure shows a message instead of sample data. Weather uses Open-Meteo via `src/weather_api_v2.py`; if AQI is unavailable, remaining weather data is still displayed. Pi CPU, memory, temperature and uptime come from the host running the backend.
 
@@ -29,7 +29,47 @@ Copy JPG, JPEG, PNG or GIF photos to `src/photos/`. The backend lists them via `
 
 ## Updating and release safety
 
-**Do not run the legacy updater.** The committed legacy `update.sh` uses `rsync --delete` against the installation and can remove user files. A replacement updater and related scripts are being worked on separately; their final behavior, release asset format, migration steps, backup/rollback policy and commands are **pending integration and verification**. Do not infer those details from this document or use old `latest` download instructions as a v2.2 source. Before any future update, make and independently verify backups of the entire installation, including photos, configs and local changes; review the final updater and its matching release package first. No update or release is performed by these instructions.
+**Never run an old installation's legacy `update.sh`:** the old script uses `rsync --delete` and can remove user files. The new updater intentionally leaves any unmanaged `update.sh` untouched and untracked, even after a successful migration. To bootstrap an old installation, use a separate copy of the **new** `update.sh` from a source you have independently verified; keep it outside the installation and do not replace or execute the old script. Back up and independently verify the entire installation first, including photos, configs, local changes and the old updater. Once an approved compatible release exists, in a real interactive terminal run:
+
+```bash
+bash /path/to/verified-new/update.sh --install-dir /path/to/existing-installation
+```
+
+The default `--release-api` is GitHub's `releases/latest`; it may point to an older or incompatible release. The new updater expects exactly one `ipad-dashboard.tar.gz` asset with the expected `ipad-dashboard/` layout and `release-manifest.json`; legacy assets lacking the manifest are rejected. The tag in release metadata and manifest must match. **This source is not a published release:** no local `v2.2.0` tag exists and no GitHub release was checked. Do not publish a tag or release without explicit approval: pushing a `v*` tag triggers `.github/workflows/release.yml`, which builds, creates a draft, uploads assets and publishes it automatically.
+
+For differing unmanaged application code under `src/` and `scripts/`, the updater lists the exact paths and requires interactive stdin **and** stdout plus the exact confirmation `MIGRATE`; these files are backed up then overwritten. Review the list before deciding. If that prompt is required, `--yes` does **not** bypass it and non-interactive execution fails. `--yes` skips only the ordinary `Install ...? [y/N]` prompt; without it, type `y` at that second prompt. Root unmanaged README and requirements are preserved when they differ, as is the unmanaged old updater. Photos, configuration, unknown and stale files are not removed. Matching existing files can become managed without migration approval. The state file `.ipad-dashboard-update-state.json` records version and managed hashes; a managed file that differs from both its recorded and incoming hashes causes a conflict and abort, rather than being silently overwritten. The updater checks metadata/manifest version equality but does **not** compare versions to prevent downgrades: inspect the offered tag before approving.
+
+The updater prints a retained sibling `ipad-dashboard-update-*` staging directory, containing the downloaded archive, staged files and `backup/`. It verifies backups of existing changed files (including metadata) before writing, and stops if that verification fails. This is not a full-installation backup: retain a separate verified backup. Writes are sequential, not transactional; an error or interruption during installation can leave partial writes or an incomplete state file. There is no automatic rollback. Stop and inspect the printed retained backups and installation before manually restoring or retrying; do not discard them. A checksum manifest supplied inside the same downloaded archive establishes internal consistency only, **not independent authenticity or a signature**. HTTPS does not substitute for separately verifying the release source and artifact.
+
+After a successful update, **no restart is performed**. If the service is active the updater prints a restart command; otherwise restart the manually run server as appropriate. Verify the endpoint after restart:
+
+```bash
+sudo systemctl restart ipad-dashboard.service   # only if using that service
+sudo systemctl status ipad-dashboard.service     # only if using that service
+curl http://localhost:8888/api/version
+curl http://localhost:8888/api/pi-status
+curl http://localhost:8888/api/photos
+```
+
+Confirm `/api/version` returns the intended version and inspect service status, logs and API responses. For a manually launched foreground server, stop with Ctrl+C and start `./scripts/start.sh` again; the updater does not perform a health check. A direct `python3 src/backend.py` process is not managed by `scripts/stop.sh`.
+
+### Build an offline candidate
+
+From the source root, with a new output path in an existing directory:
+
+```bash
+python3 release_package.py --tag v2.2.0 --output /path/to/new/ipad-dashboard.tar.gz
+```
+
+The builder requires the tag to match frontend and backend versions, rejects symlinks and existing output, includes only allowlisted application files and a SHA-256 manifest, and excludes photos and configuration. The archive is reproducible for identical inputs. Building it is local and does not create a Git tag, publish a release, or authenticate the artifact. The builder can package current working-tree content, so review the source revision and local changes before building; the builder itself and root `config.json` are not in the resulting archive. The updater's `--release-api` can point to HTTPS or loopback HTTP test metadata; a bare archive is not a release API. The release workflow additionally creates an archive SHA-256 file, but the updater verifies the in-archive manifest, not that external file.
+
+## Scripts and service
+
+- `./scripts/start.sh` runs in the foreground with a project marker. `./scripts/stop.sh` signals only same-user marked processes started by that project, using Linux `/proc` and pidfd support; it fails closed if pidfd APIs are unavailable. It does not manage the systemd service. Ctrl+C is simplest for a foreground server.
+- `sudo ./scripts/install_service.sh` requires an existing `src/backend.py`, refuses an existing unit or symlink, creates `/etc/systemd/system/ipad-dashboard.service`, reloads systemd, enables and starts it. It runs `/usr/bin/python3` as `SUDO_USER` (or `USER`/root), with the project's `src/` as working directory. Review side effects and the selected user first. Status/logs: `sudo systemctl status ipad-dashboard.service` and `sudo journalctl -u ipad-dashboard.service -f`.
+- `sudo ./scripts/uninstall_service.sh --disable` is opt-in: it writes a systemd drop-in that blocks future starts, reloads systemd and stops the service; unit, links and data remain. It refuses an existing drop-in and may leave it in place if reload/stop fails. Restoration requires manual review; do not delete anything automatically.
+- `./scripts/setup.sh` downloads GitHub's current `latest`, retains the archive, refuses an existing `~/ipad-dashboard`, then extracts there; it does not validate the release manifest or normalize the archive's wrapper. Its printed 2.1.0 label and paths may not match the selected asset, so do not use it as a verified v2.2 installer. `./scripts/deploy.sh` prompts for a host, uses SSH/SCP as `pi`, refuses an existing `~/ipad-dashboard` and copies `src`, `scripts`, README, config and requirements; this includes any photos and configuration already in `src/`, and does not copy the updater. Review the source tree for private data before using it. These commands access remote systems and should be used only with authorization.
+- `./scripts/install_qrcode.sh` checks `/usr/bin/python3` and may use apt/sudo to install QR packages; `./scripts/install_dependencies.sh` uses apt and pip, potentially `--break-system-packages` or a new venv. Both can change the host and use the network. `scripts/setup_psn.sh` runs a separate client and may install `requests` and write a PSN config in the current directory; it does not integrate gameplay into the active dashboard. Treat its credentials as secrets and do not run it from the served `src/` directory.
 
 ## Verification
 
