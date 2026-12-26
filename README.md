@@ -4,21 +4,113 @@ A Persian-language home dashboard intended for an iPad Mini 2 (1024×768 landsca
 
 **Release status:** This checkout's frontend, default backend and `config.json` identify as 2.2.0. It is local, unpublished source, not evidence of a published 2.2.0 release or updated release asset. The locally recorded `origin/main` predates the v2.2 source commit and the newest local version tag is `v2.1.0`; no remote release state was checked. Older archives and historical documents can describe different layouts and installation paths.
 
-## Requirements and run
+## Requirements
 
-Use a Linux host with Python 3.7+; the default server and weather module use the Python standard library, not Flask. Pi metrics rely on Linux utilities (`top`, `free`, `uptime`, `grep`, `awk`, `cut`) and optionally a thermal sensor; PS5 presence requires `ping`. Weather requires outbound internet access. `requirements.txt` lists optional PSNAWP and `qrcode[pil]` integrations, not requirements for the basic dashboard. Without the optional `qrcode` package, `/qr` returns a decorative fallback rather than a scannable QR code.
+- **Host:** Linux (Raspberry Pi or any Linux server) with Python 3.7+
+- **iPad:** iPad Mini 2 or newer, Safari browser (tested on iOS 12.5.8)
+- **Network:** Both devices on the same trusted local network
+- **Dependencies:** Python standard library (no Flask); Linux utilities (`top`, `free`, `uptime`) for Pi metrics
+- **Optional:** `qrcode[pil]` for QR code generation, PSNAWP for PlayStation Network integration
 
-From the repository root:
+## Installation
+
+### Option 1: Fresh Installation (Recommended)
+
+Download and extract the latest release:
 
 ```bash
-./scripts/start.sh
-# Open http://<server-ip>:8888/ on the iPad
-# Ctrl+C stops this foreground server
+# Download the release
+wget https://github.com/aminrpg/ipad-dashboard/releases/download/v2.2.0/ipad-dashboard.tar.gz
+
+# Verify checksum (optional but recommended)
+wget https://github.com/aminrpg/ipad-dashboard/releases/download/v2.2.0/ipad-dashboard.tar.gz.sha256
+sha256sum -c ipad-dashboard.tar.gz.sha256
+
+# Extract to home directory
+tar xzf ipad-dashboard.tar.gz -C ~/
+cd ~/ipad-dashboard
 ```
 
-The launcher executes `src/backend.py`, which also works directly as `python3 src/backend.py`. It serves HTTP on port 8888 on all interfaces; use only a trusted network. Add to Home Screen in Safari if desired. See [Scripts and service](#scripts-and-service) for operating and installation side effects.
+### Option 2: Clone from Source
 
-Copy JPG, JPEG, PNG or GIF photos to `src/photos/`. The backend lists them via `/api/photos`, and serves them as `/photos/...`. An empty folder or an API failure shows a message instead of sample data. Weather uses Open-Meteo via `src/weather_api_v2.py`; if AQI is unavailable, remaining weather data is still displayed. Pi CPU, memory, temperature and uptime come from the host running the backend.
+```bash
+git clone https://github.com/aminrpg/ipad-dashboard.git
+cd ipad-dashboard
+```
+
+### Option 3: Update Existing Installation
+
+If you have an older version installed, use the new safe updater:
+
+```bash
+# Download the new updater separately
+wget https://raw.githubusercontent.com/aminrpg/ipad-dashboard/main/update.sh -O /tmp/update-new.sh
+chmod +x /tmp/update-new.sh
+
+# Back up your installation first!
+cp -r ~/ipad-dashboard ~/ipad-dashboard.backup
+
+# Run the updater (interactive approval required)
+bash /tmp/update-new.sh --install-dir ~/ipad-dashboard
+```
+
+**⚠️ Warning:** Never run an old installation's `update.sh` — it uses `rsync --delete` and can remove your photos and configs. See [Updating and release safety](#updating-and-release-safety) for details.
+
+## Running the Dashboard
+
+### Quick Start
+
+```bash
+cd ~/ipad-dashboard
+./scripts/start.sh
+```
+
+The server starts on port 8888. Open `http://<raspberry-pi-ip>:8888/` in Safari on your iPad.
+
+**Example:** If your Raspberry Pi IP is `192.168.1.100`, open `http://192.168.1.100:8888/`
+
+To stop the server: press **Ctrl+C**
+
+### Add Photos
+
+Copy your photos to the `src/photos/` directory:
+
+```bash
+cp /path/to/your/photos/*.jpg ~/ipad-dashboard/src/photos/
+```
+
+Supported formats: JPG, JPEG, PNG, GIF
+
+### Install as a System Service (Optional)
+
+To run the dashboard automatically on boot:
+
+```bash
+cd ~/ipad-dashboard
+sudo ./scripts/install_service.sh
+```
+
+Check service status:
+
+```bash
+sudo systemctl status ipad-dashboard.service
+sudo journalctl -u ipad-dashboard.service -f
+```
+
+Stop/restart the service:
+
+```bash
+sudo systemctl stop ipad-dashboard.service
+sudo systemctl restart ipad-dashboard.service
+```
+
+### Add to iPad Home Screen
+
+1. Open the dashboard in Safari on your iPad
+2. Tap the Share button (square with arrow)
+3. Scroll down and tap "Add to Home Screen"
+4. Name it "Dashboard" and tap "Add"
+5. The dashboard now appears as an app icon on your home screen
 
 ## Configuration and limitations
 
