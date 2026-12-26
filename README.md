@@ -19,11 +19,11 @@ A Persian-language home dashboard intended for an iPad Mini 2 (1024×768 landsca
 Download and extract the latest release:
 
 ```bash
-# Download the release
-wget https://github.com/aminrpg/ipad-dashboard/releases/download/v2.2.1/ipad-dashboard.tar.gz
+# Download the latest release
+wget https://github.com/aminrpg/ipad-dashboard/releases/latest/download/ipad-dashboard.tar.gz
 
 # Verify checksum (optional but recommended)
-wget https://github.com/aminrpg/ipad-dashboard/releases/download/v2.2.1/ipad-dashboard.tar.gz.sha256
+wget https://github.com/aminrpg/ipad-dashboard/releases/latest/download/ipad-dashboard.tar.gz.sha256
 sha256sum -c ipad-dashboard.tar.gz.sha256
 
 # Extract to home directory
