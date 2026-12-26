@@ -5,6 +5,8 @@ import http.server
 import io
 import json
 import os
+import pty
+import stat
 from pathlib import Path
 import shutil
 import subprocess
@@ -100,14 +102,16 @@ class UpdaterTests(unittest.TestCase):
         self.assertEqual(second.returncode, 0, second.stderr)
         self.assertTrue(os.access(start, os.X_OK))
 
-    def test_existing_matching_updater_is_made_executable(self):
+    def test_no_preserved_updater_is_made_executable_or_tracked(self):
         self.release()
         updater = self.install / 'update.sh'
         updater.write_bytes(b'#!/bin/bash\n')
         updater.chmod(0o644)
         proc = self.run_update()
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertTrue(os.access(updater, os.X_OK))
+        self.assertFalse(os.access(updater, os.X_OK))
+        state = json.loads((self.install / '.ipad-dashboard-update-state.json').read_text())
+        self.assertNotIn('update.sh', state['files'])
 
     def test_first_update_with_modified_updater_keeps_updater(self):
         updater = self.install / 'update.sh'
@@ -120,13 +124,98 @@ class UpdaterTests(unittest.TestCase):
         self.assertEqual((self.install / 'src/index.html').read_bytes(), b'new dashboard')
         self.assertIn('updater', proc.stdout.lower())
 
+    def test_first_migration_interactive_approval_with_verified_backups(self):
+        for name, data in {'src/index.html': b'v2.1 html', 'src/backend.py': b'v2.1 backend', 'scripts/start.sh': b'v2.1 start', 'update.sh': b'unsafe legacy updater', 'src/photos/private.jpg': b'photo', 'config.json': b'private config', 'src/ps5_config.json': b'private ps5', 'unknown.txt': b'untouched'}.items():
+            path = self.install / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        old = {}
+        supports_xattr = hasattr(os, 'setxattr')
+        if supports_xattr:
+            try: os.setxattr(self.install / 'src/index.html', 'user.dashboard-test', b'private metadata')
+            except OSError: supports_xattr = False
+        for name in ('src/index.html', 'src/backend.py', 'scripts/start.sh'):
+            path = self.install / name
+            path.chmod(0o640)
+            os.utime(path, ns=(1_600_000_000_000_000_000, 1_600_000_000_000_000_000))
+            st = path.stat()
+            old[name] = (path.read_bytes(), stat.S_IMODE(st.st_mode), st.st_mtime_ns)
+        self.release()
+        rejected = self.run_update()
+        self.assertNotEqual(rejected.returncode, 0)
+        for name, (data, _, _) in old.items(): self.assertEqual((self.install / name).read_bytes(), data)
+        master, slave = pty.openpty()
+        proc = subprocess.Popen(['bash', str(ROOT / 'update.sh'), '--install-dir', str(self.install), '--release-api', self.url + '/latest', '--yes'], stdin=slave, stdout=slave, stderr=slave, text=False)
+        os.close(slave)
+        os.write(master, b'MIGRATE\n')
+        proc.wait(timeout=20)
+        output = b''
+        try:
+            while True:
+                part = os.read(master, 65536)
+                if not part: break
+                output += part
+        except OSError: pass
+        os.close(master)
+        self.assertEqual(proc.returncode, 0, output.decode(errors='replace'))
+        for name in old: self.assertIn(name, output.decode(errors='replace'))
+        for name, (data, mode, mtime) in old.items():
+            backups = list(self.home.glob('ipad-dashboard-update-*/backup/' + name))
+            self.assertEqual(len(backups), 1, name)
+            saved = backups[0]; st = saved.stat()
+            self.assertEqual(saved.read_bytes(), data)
+            self.assertEqual(stat.S_IMODE(st.st_mode), mode)
+            self.assertEqual(st.st_mtime_ns, mtime)
+            if name == 'src/index.html' and supports_xattr:
+                self.assertEqual(os.getxattr(saved, 'user.dashboard-test'), b'private metadata')
+        self.assertEqual((self.install / 'src/index.html').read_bytes(), b'new dashboard')
+        self.assertEqual((self.install / 'src/backend.py').read_bytes(), b'new backend')
+        for name, data in {'update.sh': b'unsafe legacy updater', 'src/photos/private.jpg': b'photo', 'config.json': b'private config', 'src/ps5_config.json': b'private ps5', 'unknown.txt': b'untouched'}.items():
+            self.assertEqual((self.install / name).read_bytes(), data)
+
+    def test_existing_unmanaged_root_docs_are_preserved_on_migration(self):
+        (self.install / 'src').mkdir()
+        (self.install / 'src/index.html').write_bytes(b'old')
+        (self.install / 'README.md').write_bytes(b'user notes')
+        (self.install / 'requirements.txt').write_bytes(b'user requirements')
+        files = {'src/index.html': b'new', 'src/backend.py': b'backend', 'scripts/start.sh': b'#!/bin/bash\n', 'update.sh': b'#!/bin/bash\n', 'README.md': b'release doc', 'requirements.txt': b'release dependency'}
+        self.release(files=files)
+        master, slave = pty.openpty()
+        proc = subprocess.Popen(['bash', str(ROOT / 'update.sh'), '--install-dir', str(self.install), '--release-api', self.url + '/latest', '--yes'], stdin=slave, stdout=slave, stderr=slave)
+        os.close(slave); os.write(master, b'MIGRATE\n'); proc.wait(timeout=20)
+        output = b''
+        try:
+            while True: output += os.read(master, 65536)
+        except OSError: pass
+        os.close(master)
+        self.assertEqual(proc.returncode, 0, output.decode(errors='replace'))
+        self.assertEqual((self.install / 'README.md').read_bytes(), b'user notes')
+        self.assertEqual((self.install / 'requirements.txt').read_bytes(), b'user requirements')
+        self.assertEqual((self.install / 'src/index.html').read_bytes(), b'new')
+
+    def test_declined_migration_and_piped_approval_make_no_changes(self):
+        (self.install / 'src').mkdir()
+        path = self.install / 'src/index.html'; path.write_bytes(b'old')
+        self.release()
+        command = ['bash', str(ROOT / 'update.sh'), '--install-dir', str(self.install), '--release-api', self.url + '/latest', '--yes']
+        piped = subprocess.run(command, input='MIGRATE\n', text=True, capture_output=True, timeout=20)
+        self.assertNotEqual(piped.returncode, 0)
+        master, slave = pty.openpty()
+        proc = subprocess.Popen(command, stdin=slave, stdout=slave, stderr=slave)
+        os.close(slave); os.write(master, b'no\n'); proc.wait(timeout=20)
+        os.close(master)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertEqual(path.read_bytes(), b'old')
+        self.assertFalse((self.install / 'src/backend.py').exists())
+        self.assertFalse((self.install / '.ipad-dashboard-update-state.json').exists())
+
     def test_unmanaged_conflict_never_overwritten(self):
         (self.install / 'src').mkdir()
         (self.install / 'src/index.html').write_text('my custom dashboard')
         self.release()
         proc = self.run_update()
         self.assertNotEqual(proc.returncode, 0)
-        self.assertIn('Unmanaged or locally modified', proc.stderr)
+        self.assertIn('require interactive migration approval', proc.stderr)
         self.assertEqual((self.install / 'src/index.html').read_text(), 'my custom dashboard')
         self.assertFalse((self.install / 'src/backend.py').exists())
 

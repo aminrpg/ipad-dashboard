@@ -2,6 +2,7 @@
 # Safe updater: staging and backups are deliberately retained.
 set -euo pipefail
 HERE="$(cd -- "$(dirname -- "$0")" && pwd -P)"
+exec 3<&0
 exec python3 - "$HERE" "$@" <<'PY'
 import argparse, hashlib, json, os, re, shutil, stat, subprocess, sys, tarfile, tempfile, urllib.parse, urllib.request
 from pathlib import Path, PurePosixPath
@@ -22,6 +23,14 @@ ALLOWED = {'update.sh', 'README.md', 'requirements.txt',
            'scripts/install_dependencies.sh', 'scripts/install_qrcode.sh',
            'scripts/install_service.sh', 'scripts/uninstall_service.sh', 'scripts/deploy.sh'}
 REQUIRED = {'update.sh', 'src/index.html', 'src/backend.py', 'scripts/start.sh'}
+# Only explicit application code paths may be adopted during first migration.
+MIGRATABLE = {name for name in ALLOWED if name.startswith(('src/', 'scripts/')) and name != 'update.sh'}
+INPUT = os.fdopen(3, 'r')
+def ask(prompt):
+    print(prompt, end='', flush=True)
+    line = INPUT.readline()
+    if not line: fail('Confirmation not provided; no changes made')
+    return line.strip()
 def fail(message):
     raise RuntimeError(message)
 def digest(data):
@@ -44,6 +53,10 @@ def no_symlink(path):
     for part in (path, *path.parents):
         if part.is_symlink():
             fail('Symlink in destination path: ' + str(part))
+def metadata(path):
+    st = path.stat()
+    xattrs = {name: os.getxattr(path, name) for name in os.listxattr(path)} if hasattr(os, 'listxattr') else {}
+    return (stat.S_IMODE(st.st_mode), st.st_mtime_ns, st.st_uid, st.st_gid, xattrs)
 def main():
     no_symlink(ROOT)
     if not ROOT.is_dir(): fail('Install directory must already exist: ' + str(ROOT))
@@ -87,40 +100,96 @@ def main():
         state = json.loads(state_path.read_text())
         if not isinstance(state, dict) or state.get('format') != 1 or not isinstance(state.get('files'), dict): fail('Invalid updater state; refusing to overwrite')
     old = state['files']
+    first_migration = not state_path.exists()
     changes = []
+    conflicts = []
     preserved_updater = False
+    preserved_unmanaged = []
+    observations = {}
     for name, data in sorted(content.items()):
         dest = ROOT / name
         no_symlink(dest)
         if dest.exists():
             if not dest.is_file() or dest.stat().st_nlink != 1: fail('Destination is not a regular unlinked file: ' + name)
+            initial_atime = dest.stat().st_atime_ns
             current = digest(dest.read_bytes())
+            observations[name] = (current, metadata(dest), initial_atime)
+            if name == 'update.sh' and name not in old:
+                preserved_updater = True
+                continue
             if current != files[name]:
                 if current != old.get(name):
-                    if name == 'update.sh' and name not in old:
-                        preserved_updater = True
+                    if name in MIGRATABLE and name not in old:
+                        conflicts.append(name)
+                        changes.append(name)
+                        continue
+                    if name not in MIGRATABLE and name not in old:
+                        preserved_unmanaged.append(name)
                         continue
                     fail('Unmanaged or locally modified file; no changes made: ' + name)
                 changes.append(name)
             elif name.endswith('.sh') and not os.access(dest, os.X_OK):
                 changes.append(name)
         else:
+            observations[name] = None
             changes.append(name)
+    if preserved_unmanaged:
+        print('Preserving unmanaged non-code files: ' + ', '.join(preserved_unmanaged))
+    if conflicts:
+        print('Unmanaged code files requiring explicit migration approval:')
+        for name in conflicts: print('  ' + name)
+        print('These files will be backed up and overwritten; config, photos, unknown files and the old updater are preserved.')
+        if not INPUT.isatty() or not sys.stdout.isatty():
+            fail('Unmanaged or locally modified files require interactive migration approval; no changes made')
+        if ask('Type MIGRATE to approve replacing exactly these files: ') != 'MIGRATE':
+            fail('Migration not approved; no changes made')
     if not a.yes:
-        if input('Install %s into %s? [y/N] ' % (tag, ROOT)).strip().lower() != 'y':
-            print('Update cancelled'); return
+        if ask('Install %s into %s? [y/N] ' % (tag, ROOT)).lower() != 'y':
+            fail('Update cancelled; no changes made')
     backup = stage / 'backup'
     backup.mkdir()
+    snapshots = {}
     for name in changes + ([STATE] if state_path.exists() else []):
         dest = ROOT / name
+        no_symlink(dest)
+        if name == STATE and first_migration:
+            fail('Updater state appeared since review; no changes made')
         if dest.exists():
+            if not dest.is_file() or dest.stat().st_nlink != 1: fail('Unsafe backup source: ' + name)
+            original_meta = metadata(dest)
+            original_digest = digest(dest.read_bytes())
+            if name != STATE and (observations[name] is None or observations[name][:2] != (original_digest, original_meta)):
+                fail('File changed since review; no changes made: ' + name)
             saved = backup / name; saved.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(dest, saved)
-            if digest(saved.read_bytes()) != digest(dest.read_bytes()): fail('Backup verification failed: ' + name)
+            backup_atime = dest.stat().st_atime_ns if name == STATE else observations[name][2]
+            os.utime(saved, ns=(backup_atime, original_meta[1]))
+            # Ownership cannot generally be copied without privileges: fail closed if it differs.
+            if (digest(saved.read_bytes()) != original_digest or metadata(saved) != original_meta
+                    or digest(dest.read_bytes()) != original_digest or metadata(dest) != original_meta):
+                fail('Backup verification failed: ' + name)
+            os.utime(saved, ns=(backup_atime, original_meta[1]))
+            if metadata(saved) != original_meta or saved.stat().st_atime_ns != backup_atime:
+                fail('Backup timestamp verification failed: ' + name)
+            snapshots[name] = (original_digest, original_meta)
+        else:
+            if name != STATE and observations[name] is not None:
+                fail('File changed since review; no changes made: ' + name)
+            snapshots[name] = None
     # Stage all bytes before touching installation. Do not remove stale files.
     for name, data in content.items():
         path = stage / 'files' / name; path.parent.mkdir(parents=True, exist_ok=True); path.write_bytes(data)
         if digest(path.read_bytes()) != files[name]: fail('Staging verification failed: ' + name)
+    if first_migration:
+        snapshots[STATE] = None
+    for name, expected in snapshots.items():
+        dest = ROOT / name
+        no_symlink(dest)
+        if expected is None:
+            if dest.exists(): fail('Destination appeared before installation; no changes made: ' + name)
+        elif (not dest.is_file() or dest.stat().st_nlink != 1 or
+              (digest(dest.read_bytes()), metadata(dest)) != expected):
+            fail('Destination changed before installation; no changes made: ' + name)
     try:
         for name in changes:
             dest = ROOT / name
@@ -134,6 +203,8 @@ def main():
         if not preserved_updater and not os.access(updater, os.X_OK):
             fail('Installed update.sh is not executable; chmod it and retry')
         tracked = {**old, **files}
+        for name in preserved_unmanaged:
+            tracked.pop(name, None)
         if preserved_updater:
             tracked.pop('update.sh', None)
         new_state = {'format': 1, 'version': tag, 'files': tracked}
