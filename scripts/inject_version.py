@@ -16,7 +16,8 @@ def update_version():
         'config.json',
         'CHANGELOG.md', 
         'README.md',
-        'src/manifest.json'
+        'src/manifest.json',
+        'src/index.html'
     ]
     
     for filepath in files_to_update:
