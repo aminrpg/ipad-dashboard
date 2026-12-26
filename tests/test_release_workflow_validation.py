@@ -13,6 +13,8 @@ class ReleaseWorkflowBrowserTests(unittest.TestCase):
     def test_browser_dependencies_and_all_browser_suites_run_before_build(self):
         workflow = (ROOT / '.github/workflows/auto-release.yml').read_text()
         required = (
+            'uses: actions/setup-python@v5',
+            "python-version: '3.12'",
             'python3 -m pip install playwright==1.66.1',
             'python3 -m playwright install --with-deps chromium',
             "python3 -m unittest discover -s tests -p 'test_*.py' -v",
