@@ -4,7 +4,7 @@ set -euo pipefail
 HERE="$(cd -- "$(dirname -- "$0")" && pwd -P)"
 exec 3<&0
 exec python3 - "$HERE" "$@" <<'PY'
-import argparse, hashlib, json, os, re, shutil, stat, subprocess, sys, tarfile, tempfile, urllib.parse, urllib.request
+import argparse, ctypes, hashlib, json, os, re, secrets, shutil, stat, subprocess, sys, tarfile, tempfile, urllib.parse, urllib.request
 from pathlib import Path, PurePosixPath
 
 HERE = Path(sys.argv[1])
@@ -58,6 +58,91 @@ def metadata(path):
     st = path.stat()
     xattrs = {name: os.getxattr(path, name) for name in os.listxattr(path)} if hasattr(os, 'listxattr') else {}
     return (stat.S_IMODE(st.st_mode), st.st_mtime_ns, st.st_uid, st.st_gid, xattrs)
+
+def identity(path):
+    st = path.stat(follow_symlinks=False)
+    if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
+        fail('Destination is not a regular unlinked file: ' + str(path))
+    return st.st_dev, st.st_ino, st.st_ctime_ns
+
+def rename_atomic(dirfd, source, target, flags):
+    libc = ctypes.CDLL(None, use_errno=True)
+    rename = getattr(libc, 'renameat2', None)
+    if rename is None: fail('Atomic renameat2 unavailable; refusing unsafe update')
+    rename.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
+    rename.restype = ctypes.c_int
+    if rename(dirfd, os.fsencode(source), dirfd, os.fsencode(target), flags) != 0:
+        error = ctypes.get_errno()
+        raise OSError(error, os.strerror(error), target)
+
+def open_parent(dest):
+    # Pin each directory without following links; later operations stay in this
+    # directory even if another process renames a path component.
+    fd = os.open('/', os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        for part in dest.parent.parts[1:]:
+            try:
+                child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+            except FileNotFoundError:
+                try: os.mkdir(part, 0o755, dir_fd=fd)
+                except FileExistsError: pass
+                child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+            os.close(fd)
+            fd = child
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+def atomic_install(dest, data, expected, expected_identity, mode):
+    # Replacements are per-file atomic, NOT a multi-file transaction. Originals,
+    # partial stages and verified backups are retained for manual recovery.
+    parent = open_parent(dest)
+    try:
+        for attempt in range(100):
+            tempname = '.ipad-dashboard-stage-' + dest.name + '-' + secrets.token_hex(8)
+            try:
+                fd = os.open(tempname, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=parent)
+                break
+            except FileExistsError: continue
+        else: fail('Cannot allocate destination staging file')
+        try:
+            view = memoryview(data)
+            while view:
+                written = os.write(fd, view)
+                if written <= 0: fail('Short write while staging: ' + str(dest))
+                view = view[written:]
+            os.fchmod(fd, mode)
+            os.fsync(fd)
+            staged_stat = os.fstat(fd)
+        finally:
+            os.close(fd)
+        staged = Path('/proc/self/fd') / str(parent) / tempname
+        anchored = Path('/proc/self/fd') / str(parent) / dest.name
+        if digest(staged.read_bytes()) != digest(data): fail('Destination staging verification failed: ' + str(dest))
+        no_symlink(dest)
+        if expected is None:
+            # RENAME_NOREPLACE prevents racing creation from being overwritten.
+            rename_atomic(parent, tempname, dest.name, 1)
+        else:
+            if identity(anchored) != expected_identity or (digest(anchored.read_bytes()), metadata(anchored)) != expected:
+                fail('Destination changed during installation: ' + str(dest))
+            # Exchange retains the exact displaced inode, allowing us to detect
+            # a raced symlink/hardlink/change after the last check.
+            rename_atomic(parent, tempname, dest.name, 2)
+            displaced = staged.lstat()
+            if (not stat.S_ISREG(displaced.st_mode) or displaced.st_nlink != 1 or
+                (displaced.st_dev, displaced.st_ino) != expected_identity[:2] or
+                (digest(staged.read_bytes()), metadata(staged)) != expected):
+                current = anchored.lstat()
+                if (current.st_dev, current.st_ino) == (staged_stat.st_dev, staged_stat.st_ino):
+                    rename_atomic(parent, tempname, dest.name, 2)
+                fail('Destination raced during atomic replacement: ' + str(dest))
+        if digest(anchored.read_bytes()) != digest(data): fail('Installed file verification failed: ' + str(dest))
+        os.fsync(parent)
+    finally:
+        os.close(parent)
+
 def main():
     no_symlink(ROOT)
     if not ROOT.is_dir(): fail('Install directory must already exist: ' + str(ROOT))
@@ -70,6 +155,9 @@ def main():
     stage = Path(tempfile.mkdtemp(prefix='ipad-dashboard-update-', dir=str(ROOT.parent)))
     print('Retained staging and backups:', stage, flush=True)
     (stage / 'release.tar.gz').write_bytes(archive)
+    print('Each file is replaced atomically, but an update is not transactional. '
+          'On failure retain backups and staged files, repair before restart, and '
+          'restart the dashboard after recovery.')
     content = {}
     with tarfile.open(stage / 'release.tar.gz', 'r:gz') as tar:
         for member in tar:
@@ -153,6 +241,7 @@ def main():
     backup = stage / 'backup'
     backup.mkdir()
     snapshots = {}
+    identities = {}
     for name in changes + ([STATE] if state_path.exists() else []):
         dest = ROOT / name
         no_symlink(dest)
@@ -176,6 +265,7 @@ def main():
             if metadata(saved) != original_meta or saved.stat().st_atime_ns != backup_atime:
                 fail('Backup timestamp verification failed: ' + name)
             snapshots[name] = (original_digest, original_meta)
+            identities[name] = identity(dest)
         else:
             if name != STATE and observations[name] is not None:
                 fail('File changed since review; no changes made: ' + name)
@@ -197,11 +287,8 @@ def main():
     try:
         for name in changes:
             dest = ROOT / name
-            no_symlink(dest)
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(stage / 'files' / name, dest)
-            os.chmod(dest, 0o755 if name.endswith('.sh') else 0o644)
-            if digest(dest.read_bytes()) != files[name]: fail('Installed file verification failed: ' + name)
+            atomic_install(dest, content[name], snapshots[name], identities.get(name),
+                           0o755 if name.endswith('.sh') else 0o644)
         # Ensure self-update is runnable even if matching an existing non-executable file.
         updater = ROOT / 'update.sh'
         if not preserved_updater and not os.access(updater, os.X_OK):
@@ -212,9 +299,10 @@ def main():
         if preserved_updater:
             tracked.pop('update.sh', None)
         new_state = {'format': 1, 'version': tag, 'files': tracked}
-        state_path.write_text(json.dumps(new_state, indent=2) + '\n')
+        state_data = (json.dumps(new_state, indent=2) + '\n').encode()
+        atomic_install(state_path, state_data, snapshots[STATE], identities.get(STATE), 0o644)
         if json.loads(state_path.read_text()) != new_state: fail('State verification failed')
-    except Exception:
+    except BaseException:
         print('Installation may be partial. Backup retained at %s; restart may be required.' % backup, file=sys.stderr)
         raise
     print('Installed', tag, '(previous:', state.get('version') or 'unmanaged', ')')
