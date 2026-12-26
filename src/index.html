@@ -2091,7 +2091,19 @@
             carouselTimer = null;
             carouselSlides = [ps5IsPlaying ? 'ps5Slide' : 'photosSlide'];
             currentSlideIndex = 0;
-            document.getElementById('ps5Slide').style.display = ps5IsPlaying ? 'block' : 'none';
+            
+            // Show/hide PS5 slide based on playing status
+            var ps5Slide = document.getElementById('ps5Slide');
+            var photosSlide = document.getElementById('photosSlide');
+            
+            if (ps5IsPlaying) {
+                ps5Slide.style.display = 'flex';
+                photosSlide.style.display = 'none';
+            } else {
+                ps5Slide.style.display = 'none';
+                photosSlide.style.display = 'flex';
+            }
+            
             showSlide(0);
             buildIndicators();
         }
