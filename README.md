@@ -1,8 +1,8 @@
-# iPad Dashboard v2.2.0 (local source)
+# iPad Dashboard v2.2.1 (local source)
 
 A Persian-language home dashboard intended for an iPad Mini 2 (1024×768 landscape, iOS 12.5.8). A narrow left column holds the analog clock, temperature, AQI and a 2×2 weather grid. The large titleless photo slideshow sits above persistent Raspberry Pi and sun cards. Dark and light themes are available.
 
-**Release status:** This checkout's frontend, default backend and `config.json` identify as 2.2.0. It is local, unpublished source, not evidence of a published 2.2.0 release or updated release asset. The locally recorded `origin/main` predates the v2.2 source commit and the newest local version tag is `v2.1.0`; no remote release state was checked. Older archives and historical documents can describe different layouts and installation paths.
+**Release status:** This checkout's frontend, default backend and `config.json` identify as 2.2.1. It is local, unpublished source, not evidence of a published 2.2.1 release or updated release asset. The locally recorded `origin/main` predates the v2.2 source commit and the newest local version tag is `v2.1.0`; no remote release state was checked. Older archives and historical documents can describe different layouts and installation paths.
 
 ## Requirements
 
@@ -20,10 +20,10 @@ Download and extract the latest release:
 
 ```bash
 # Download the release
-wget https://github.com/aminrpg/ipad-dashboard/releases/download/v2.2.0/ipad-dashboard.tar.gz
+wget https://github.com/aminrpg/ipad-dashboard/releases/download/v2.2.1/ipad-dashboard.tar.gz
 
 # Verify checksum (optional but recommended)
-wget https://github.com/aminrpg/ipad-dashboard/releases/download/v2.2.0/ipad-dashboard.tar.gz.sha256
+wget https://github.com/aminrpg/ipad-dashboard/releases/download/v2.2.1/ipad-dashboard.tar.gz.sha256
 sha256sum -c ipad-dashboard.tar.gz.sha256
 
 # Extract to home directory
@@ -127,7 +127,7 @@ sudo systemctl restart ipad-dashboard.service
 bash /path/to/verified-new/update.sh --install-dir /path/to/existing-installation
 ```
 
-The default `--release-api` is GitHub's `releases/latest`; it may point to an older or incompatible release. The new updater expects exactly one `ipad-dashboard.tar.gz` asset with the expected `ipad-dashboard/` layout and `release-manifest.json`; legacy assets lacking the manifest are rejected. The tag in release metadata and manifest must match. **This source is not a published release:** no local `v2.2.0` tag exists and no GitHub release was checked. Do not publish a tag or release without explicit approval: pushing a `v*` tag triggers `.github/workflows/release.yml`, which builds, creates a draft, uploads assets and publishes it automatically.
+The default `--release-api` is GitHub's `releases/latest`; it may point to an older or incompatible release. The new updater expects exactly one `ipad-dashboard.tar.gz` asset with the expected `ipad-dashboard/` layout and `release-manifest.json`; legacy assets lacking the manifest are rejected. The tag in release metadata and manifest must match. **This source is not a published release:** no local `v2.2.1` tag exists and no GitHub release was checked. Do not publish a tag or release without explicit approval: pushing a `v*` tag triggers `.github/workflows/release.yml`, which builds, creates a draft, uploads assets and publishes it automatically.
 
 For differing unmanaged application code under `src/` and `scripts/`, the updater lists the exact paths and requires interactive stdin **and** stdout plus the exact confirmation `MIGRATE`; these files are backed up then overwritten. Review the list before deciding. If that prompt is required, `--yes` does **not** bypass it and non-interactive execution fails. `--yes` skips only the ordinary `Install ...? [y/N]` prompt; without it, type `y` at that second prompt. Root unmanaged README and requirements are preserved when they differ, as is the unmanaged old updater. Photos, configuration, unknown and stale files are not removed. Matching existing files can become managed without migration approval. The state file `.ipad-dashboard-update-state.json` records version and managed hashes; a managed file that differs from both its recorded and incoming hashes causes a conflict and abort, rather than being silently overwritten. The updater checks metadata/manifest version equality but does **not** compare versions to prevent downgrades: inspect the offered tag before approving.
 
@@ -150,7 +150,7 @@ Confirm `/api/version` returns the intended version and inspect service status, 
 From the source root, with a new output path in an existing directory:
 
 ```bash
-python3 release_package.py --tag v2.2.0 --output /path/to/new/ipad-dashboard.tar.gz
+python3 release_package.py --tag v2.2.1 --output /path/to/new/ipad-dashboard.tar.gz
 ```
 
 The builder requires the tag to match frontend and backend versions, rejects symlinks and existing output, includes only allowlisted application files and a SHA-256 manifest, and excludes photos and configuration. The archive is reproducible for identical inputs. Building it is local and does not create a Git tag, publish a release, or authenticate the artifact. The builder can package current working-tree content, so review the source revision and local changes before building; the builder itself and root `config.json` are not in the resulting archive. The updater's `--release-api` can point to HTTPS or loopback HTTP test metadata; a bare archive is not a release API. The release workflow additionally creates an archive SHA-256 file, but the updater verifies the in-archive manifest, not that external file.

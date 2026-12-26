@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>iPad Dashboard v2.2.0</title>
+    <title>iPad Dashboard v2.2.1</title>
     
     <!-- iOS Web App Meta Tags -->
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1429,13 +1429,13 @@
             font-size: 13px;
         }
     </style>
-    <link rel="stylesheet" href="dashboard-layout.css?v=2.2.0">
+    <link rel="stylesheet" href="dashboard-layout.css?v=2.2.1">
 </head>
 <body>
     <div class="container">
         <!-- Header -->
         <div class="header">
-            <div class="logo">iPad Dashboard v2.2.0</div>
+            <div class="logo">iPad Dashboard v2.2.1</div>
             <div class="header-controls">
                 <button class="control-button" id="langToggle" aria-label="Toggle language">
                     <span id="langIcon">EN</span>
@@ -2180,7 +2180,7 @@
         var currentLang = 'fa';
         var translations = {
             fa: {
-                title: 'iPad Dashboard v2.2.0',
+                title: 'iPad Dashboard v2.2.1',
                 loading: 'در حال بارگذاری...',
                 error: 'خطا در دریافت اطلاعات',
                 noPhotos: 'عکسی موجود نیست',
@@ -2195,7 +2195,7 @@
                 uvIndex: 'شاخص UV'
             },
             en: {
-                title: 'iPad Dashboard v2.2.0',
+                title: 'iPad Dashboard v2.2.1',
                 loading: 'Loading...',
                 error: 'Error loading data',
                 noPhotos: 'No photos available',
@@ -2250,6 +2250,45 @@
             return translations[currentLang][key] || key;
         }
 
+        // ========== Version Check & Auto-Update ==========
+        var currentVersion = null;
+        var versionCheckInterval = 60000; // Check every 60 seconds
+
+        function checkVersion() {
+            fetch(API_BASE + '/api/version')
+                .then(function(response) {
+                    if (!response.ok) throw new Error('Version API error');
+                    return response.json();
+                })
+                .then(function(data) {
+                    var serverVersion = data.version;
+                    
+                    if (currentVersion === null) {
+                        // First check - store current version
+                        currentVersion = serverVersion;
+                        console.log('Dashboard version:', currentVersion);
+                    } else if (currentVersion !== serverVersion) {
+                        // Version changed - force reload with cache clear
+                        console.log('New version detected:', serverVersion, '(was', currentVersion + ')');
+                        
+                        // Clear all caches
+                        if ('caches' in window) {
+                            caches.keys().then(function(names) {
+                                for (var i = 0; i < names.length; i++) {
+                                    caches.delete(names[i]);
+                                }
+                            });
+                        }
+                        
+                        // Force reload from server (bypass cache)
+                        window.location.reload(true);
+                    }
+                })
+                .catch(function(error) {
+                    console.error('Version check failed:', error);
+                });
+        }
+
         // ========== Initialization ==========
         function init() {
             initTheme();
@@ -2257,6 +2296,10 @@
             
             document.getElementById('themeToggle').addEventListener('click', toggleTheme);
             document.getElementById('langToggle').addEventListener('click', toggleLanguage);
+            
+            // Check version on startup and periodically
+            checkVersion();
+            setInterval(checkVersion, versionCheckInterval);
             
             // Initialize clock marks
             initClockMarks();
