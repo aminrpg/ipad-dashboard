@@ -15,16 +15,17 @@ p.add_argument('--yes', action='store_true')
 a = p.parse_args(sys.argv[2:])
 ROOT = a.install_dir.absolute()
 STATE = '.ipad-dashboard-update-state.json'
-ALLOWED = {'update.sh', 'README.md', 'requirements.txt',
+ALLOWED = {'update.sh', 'VERSION', 'README.md', 'requirements.txt',
            'src/backend.py', 'src/backend_fixed.py', 'src/backend_with_psn.py', 'src/index.html',
            'src/dashboard-layout.css', 'src/ps5_scanner.py', 'src/psn_api.py',
            'src/psn_api_psnawp.py', 'src/weather_api_v2.py', 'src/icons/icon.svg',
+           'src/manifest.json', 'src/icons/icon-180.png', 'src/icons/icon-192.png', 'src/icons/icon-512.png',
            'scripts/start.sh', 'scripts/stop.sh', 'scripts/setup.sh', 'scripts/setup_psn.sh',
            'scripts/install_dependencies.sh', 'scripts/install_qrcode.sh',
            'scripts/install_service.sh', 'scripts/uninstall_service.sh', 'scripts/deploy.sh'}
-REQUIRED = {'update.sh', 'src/index.html', 'src/backend.py', 'scripts/start.sh'}
+REQUIRED = {'update.sh', 'VERSION', 'src/index.html', 'src/backend.py', 'scripts/start.sh'}
 # Only explicit application code paths may be adopted during first migration.
-MIGRATABLE = {name for name in ALLOWED if name.startswith(('src/', 'scripts/')) and name != 'update.sh'}
+MIGRATABLE = {name for name in ALLOWED if name.startswith(('src/', 'scripts/')) and name != 'update.sh'} | {'VERSION'}
 INPUT = os.fdopen(3, 'r')
 def ask(prompt):
     print(prompt, end='', flush=True)
@@ -62,7 +63,7 @@ def main():
     if not ROOT.is_dir(): fail('Install directory must already exist: ' + str(ROOT))
     release = json.loads(fetch(a.release_api, 2_000_000))
     tag = release.get('tag_name', '')
-    if not re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?', tag): fail('Invalid release tag')
+    if not isinstance(tag, str) or not re.fullmatch(r'v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?', tag): fail('Invalid release tag')
     assets = [x for x in release.get('assets', []) if x.get('name') == 'ipad-dashboard.tar.gz']
     if len(assets) != 1: fail('Expected exactly one ipad-dashboard.tar.gz asset for ' + tag)
     archive = fetch(assets[0]['browser_download_url'], 100_000_000)
@@ -92,6 +93,9 @@ def main():
     if not isinstance(files, dict) or set(files) != set(content) or not REQUIRED.issubset(content): fail('Invalid release layout or manifest file list')
     for name, data in content.items():
         if files[name] != digest(data): fail('Checksum mismatch: ' + name)
+    version_bytes = tag[1:].encode('ascii')
+    if content['VERSION'] not in (version_bytes, version_bytes + b'\n'):
+        fail('VERSION and release tag mismatch')
     state_path = ROOT / STATE
     no_symlink(state_path)
     state = {'version': None, 'files': {}}

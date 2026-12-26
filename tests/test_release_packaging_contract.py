@@ -46,7 +46,7 @@ class PackagingTests(unittest.TestCase):
         # The test module may be present as an uncommitted new file.
         test_dir = cls.snapshot / 'tests'
         test_dir.mkdir()
-        archive = subprocess.run(['git', 'archive', 'HEAD', 'update.sh', 'README.md', 'requirements.txt', 'src', 'scripts'], cwd=ROOT, check=True, capture_output=True).stdout
+        archive = subprocess.run(['git', 'archive', os.environ.get('RELEASE_TEST_TREE', 'HEAD'), 'VERSION', 'update.sh', 'README.md', 'requirements.txt', 'src', 'scripts'], cwd=ROOT, check=True, capture_output=True).stdout
         with tarfile.open(fileobj=io.BytesIO(archive)) as tf:
             tf.extractall(cls.snapshot, filter='data')
         shutil.copy2(ROOT / 'tests/test_updater.py', test_dir / 'test_updater.py')
@@ -64,10 +64,43 @@ class PackagingTests(unittest.TestCase):
     def setUp(self):
         self.case = Path(tempfile.mkdtemp(prefix='case-', dir=RUN))
 
-    def build(self, tag='v2.2.0', name='release.tar.gz'):
+    def build(self, tag='v2.2.1', name='release.tar.gz'):
         output = self.case / name
         proc = subprocess.run(['python3', str(BUILDER), '--source', str(self.snapshot), '--tag', tag, '--output', str(output)], text=True, capture_output=True)
         return proc, output
+
+    def test_invalid_release_tags_fail_closed(self):
+        for tag in ('v01.2.3', 'v1.2.3-', 'v1.2.3-..', 'v1.2.3+foo..bar', 'v1.2.3-01'):
+            with self.subTest(tag=tag):
+                proc, output = self.build(tag=tag, name='invalid-' + tag + '.tar.gz')
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertFalse(output.exists())
+                self.assertIn('Invalid release tag', proc.stderr)
+
+    def test_builder_busts_css_cache_from_version_file(self):
+        source = self.case / 'next-source'
+        shutil.copytree(self.snapshot, source)
+        (source / 'VERSION').write_text('9.8.7\n')
+        output = self.case / 'next.tar.gz'
+        proc = subprocess.run(['python3', str(BUILDER), '--source', str(source), '--tag', 'v9.8.7', '--output', str(output)], capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        with tarfile.open(output) as tf:
+            html = tf.extractfile('ipad-dashboard/src/index.html').read()
+        self.assertIn(b'dashboard-layout.css?v=9.8.7', html)
+
+    def test_backend_requires_valid_installed_version(self):
+        install = self.case / 'backend-install'
+        (install / 'src').mkdir(parents=True)
+        shutil.copy2(self.snapshot / 'src/backend.py', install / 'src/backend.py')
+        version = install / 'VERSION'
+        version.write_text('7.8.9\n')
+        spec = importlib.util.spec_from_file_location('version_backend', install / 'src/backend.py')
+        backend = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(backend)
+        self.assertEqual(backend.get_version(), '7.8.9')
+        version.write_text('7.8.9\nextra')
+        with self.assertRaises(ValueError):
+            backend.get_version()
 
     def test_allowlist_matches_updater(self):
         spec = importlib.util.spec_from_file_location('release_package', BUILDER)
@@ -90,7 +123,9 @@ class PackagingTests(unittest.TestCase):
             self.assertTrue(all(m.name.startswith('ipad-dashboard/') and m.isfile() for m in members))
             content = {m.name[len('ipad-dashboard/'):]: tf.extractfile(m).read() for m in members}
             manifest = json.loads(content.pop('release-manifest.json'))
-            self.assertEqual(manifest['version'], 'v2.2.0')
+            self.assertEqual(manifest['version'], 'v2.2.1')
+            self.assertEqual(content['VERSION'], b'2.2.1\n')
+            self.assertTrue({'src/manifest.json', 'src/icons/icon-180.png', 'src/icons/icon-192.png', 'src/icons/icon-512.png'} <= set(content))
             self.assertEqual(manifest['files'], {k: hashlib.sha256(v).hexdigest() for k, v in content.items()})
             self.assertTrue({'update.sh', 'src/index.html', 'src/backend.py', 'scripts/start.sh', 'src/dashboard-layout.css', 'requirements.txt'} <= set(content))
             self.assertFalse(any('photos/' in n or 'config' in n.lower() for n in content))
@@ -98,7 +133,7 @@ class PackagingTests(unittest.TestCase):
         proc2, output2 = self.build(name='second.tar.gz')
         self.assertEqual(proc2.returncode, 0, proc2.stderr)
         self.assertEqual(output.read_bytes(), output2.read_bytes())
-        proc3, _ = self.build(tag='v2.2.0/evil', name='invalid.tar.gz')
+        proc3, _ = self.build(tag='v2.2.1/evil', name='invalid.tar.gz')
         self.assertNotEqual(proc3.returncode, 0)
         proc4, _ = self.build(tag='v9.9.9', name='mismatch.tar.gz')
         self.assertNotEqual(proc4.returncode, 0)
@@ -115,7 +150,7 @@ class PackagingTests(unittest.TestCase):
         (source / 'src/ps5_config.json').write_bytes(b'PRIVATE_MARKER')
         (source / '.env').write_bytes(b'PRIVATE_MARKER')
         output = self.case / 'clean.tar.gz'
-        command = ['python3', str(BUILDER), '--source', str(source), '--tag', 'v2.2.0', '--output', str(output)]
+        command = ['python3', str(BUILDER), '--source', str(source), '--tag', 'v2.2.1', '--output', str(output)]
         proc = subprocess.run(command, capture_output=True, text=True)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         with tarfile.open(output, 'r:gz') as tf:
@@ -136,10 +171,10 @@ class PackagingTests(unittest.TestCase):
         install.mkdir()
         with tarfile.open(output, 'r:gz') as tf:
             files = {m.name[len('ipad-dashboard/'):]: tf.extractfile(m).read() for m in tf if m.isfile() and not m.name.endswith('/release-manifest.json')}
-        # A managed 2.1 installation with independently modified old version files.
+        # Managed legacy installation before VERSION was introduced.
         old = dict(files)
-        old['src/index.html'] = old['src/index.html'].replace(b'2.2.0', b'2.1.0')
-        old['src/backend.py'] = old['src/backend.py'].replace(b'2.2.0', b'2.1.0')
+        old.pop('VERSION')
+        old['src/index.html'] += b'\n<!-- legacy -->\n'
         for name, data in old.items():
             dest = install / name
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -156,12 +191,12 @@ class PackagingTests(unittest.TestCase):
         fake = fakebin / 'systemctl'
         fake.write_text('#!/bin/sh\nexit 1\n')
         fake.chmod(0o755)
-        Routes.routes = {'/latest': json.dumps({'tag_name': 'v2.2.0', 'assets': [{'name': 'ipad-dashboard.tar.gz', 'browser_download_url': self.url + '/asset'}]}).encode(), '/asset': output.read_bytes()}
+        Routes.routes = {'/latest': json.dumps({'tag_name': 'v2.2.1', 'assets': [{'name': 'ipad-dashboard.tar.gz', 'browser_download_url': self.url + '/asset'}]}).encode(), '/asset': output.read_bytes()}
         updated = subprocess.run(['bash', str(self.snapshot / 'update.sh'), '--install-dir', str(install), '--release-api', self.url + '/latest', '--yes'], capture_output=True, text=True, timeout=30, env={**os.environ, 'PATH': str(fakebin) + ':' + os.environ['PATH']})
         self.assertEqual(updated.returncode, 0, updated.stdout + updated.stderr)
         for name, data in private.items():
             self.assertEqual((install / name).read_bytes(), data)
-        self.assertEqual(json.loads((install / '.ipad-dashboard-update-state.json').read_text())['version'], 'v2.2.0')
+        self.assertEqual(json.loads((install / '.ipad-dashboard-update-state.json').read_text())['version'], 'v2.2.1')
         self.assertTrue(all(os.access(install / n, os.X_OK) for n in files if n.endswith('.sh')))
         self.assertTrue(list(self.case.glob('ipad-dashboard-update-*/backup/src/index.html')))
         spec = importlib.util.spec_from_file_location('installed_backend', install / 'src/backend.py')
@@ -174,12 +209,15 @@ class PackagingTests(unittest.TestCase):
         try:
             base = 'http://127.0.0.1:%d' % server.server_port
             with urllib.request.urlopen(base + '/api/version') as response:
-                self.assertEqual(json.load(response)['version'], '2.2.0')
-            with urllib.request.urlopen(base + '/dashboard-layout.css?v=2.2.0') as response:
+                self.assertEqual(json.load(response)['version'], '2.2.1')
+            with urllib.request.urlopen(base + '/dashboard-layout.css?v=2.2.1') as response:
                 self.assertEqual(response.read(), files['src/dashboard-layout.css'])
             with urllib.request.urlopen(base + '/icons/icon.svg') as response:
                 self.assertEqual(response.read(), files['src/icons/icon.svg'])
-            self.assertIn(b'dashboard-layout.css?v=2.2.0', (install / 'src/index.html').read_bytes())
+            for name in ('manifest.json', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'):
+                with urllib.request.urlopen(base + '/' + name) as response:
+                    self.assertEqual(response.read(), files['src/' + name])
+            self.assertIn(b'dashboard-layout.css?v=2.2.1', (install / 'src/index.html').read_bytes())
         finally:
             server.shutdown()
             server.server_close()

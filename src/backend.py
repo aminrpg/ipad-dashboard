@@ -10,6 +10,7 @@ import json
 import subprocess
 import os
 import glob
+import re
 from urllib.parse import urlparse, parse_qs
 from datetime import datetime
 
@@ -18,11 +19,11 @@ PORT = 8888
 # Read version from VERSION file
 def get_version():
     version_file = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'VERSION')
-    try:
-        with open(version_file, 'r') as f:
-            return f.read().strip()
-    except FileNotFoundError:
-        return "2.2.1"  # Fallback
+    with open(version_file, 'rb') as f:
+        raw = f.read()
+    if not re.fullmatch(rb'(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?\n?', raw):
+        raise ValueError('Invalid VERSION file')
+    return raw.rstrip(b'\n').decode('ascii')
 
 VERSION = get_version()
 

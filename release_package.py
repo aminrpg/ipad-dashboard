@@ -12,18 +12,20 @@ import tarfile
 
 # Keep in sync with update.sh's ALLOWED. Never discover files by globbing.
 ALLOWED = (
-    'update.sh', 'README.md', 'requirements.txt',
+    'update.sh', 'VERSION', 'README.md', 'requirements.txt',
     'src/backend.py', 'src/backend_fixed.py', 'src/backend_with_psn.py',
     'src/index.html', 'src/dashboard-layout.css', 'src/ps5_scanner.py',
     'src/psn_api.py', 'src/psn_api_psnawp.py', 'src/weather_api_v2.py',
-    'src/icons/icon.svg', 'scripts/start.sh', 'scripts/stop.sh',
+    'src/icons/icon.svg', 'src/icons/icon-180.png', 'src/icons/icon-192.png',
+    'src/icons/icon-512.png', 'src/manifest.json', 'scripts/start.sh', 'scripts/stop.sh',
     'scripts/setup.sh', 'scripts/setup_psn.sh', 'scripts/install_dependencies.sh',
     'scripts/install_qrcode.sh', 'scripts/install_service.sh',
     'scripts/uninstall_service.sh', 'scripts/deploy.sh',
 )
-REQUIRED = {'update.sh', 'src/index.html', 'src/backend.py', 'scripts/start.sh',
-            'src/dashboard-layout.css', 'src/icons/icon.svg', 'requirements.txt'}
-TAG = re.compile(r'v[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.-]+)?\Z')
+REQUIRED = {'update.sh', 'VERSION', 'src/index.html', 'src/backend.py', 'scripts/start.sh',
+            'src/dashboard-layout.css', 'src/icons/icon.svg', 'src/icons/icon-180.png',
+            'src/icons/icon-192.png', 'src/icons/icon-512.png', 'src/manifest.json', 'requirements.txt'}
+TAG = re.compile(r'v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?\Z')
 
 
 def build(source, tag, output):
@@ -51,12 +53,14 @@ def build(source, tag, output):
     if sum(map(len, files.values())) > 99_000_000:
         raise ValueError('Release payload too large')
     version = tag[1:]
-    html = files['src/index.html'].decode('utf-8')
-    backend = files['src/backend.py'].decode('utf-8')
-    if not re.search(r'<title>iPad Dashboard v' + re.escape(version) + r'</title>', html):
-        raise ValueError('Frontend version does not match tag')
-    if not re.search(r'^VERSION\s*=\s*[\'"]' + re.escape(version) + r'[\'"]', backend, re.M):
-        raise ValueError('Backend version does not match tag')
+    if files['VERSION'] not in (version.encode('ascii'), (version + '\n').encode('ascii')):
+        raise ValueError('VERSION does not match release tag')
+    html, count = re.subn(rb'(dashboard-layout\.css\?v=)[^"\']+',
+                          lambda match: match.group(1) + version.encode('ascii'),
+                          files['src/index.html'])
+    if count != 1:
+        raise ValueError('Expected exactly one versioned dashboard stylesheet')
+    files['src/index.html'] = html
     manifest = {'version': tag, 'files': {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}}
     entries = {'release-manifest.json': (json.dumps(manifest, indent=2, sort_keys=True) + '\n').encode(), **files}
     # Exclusive create protects existing release assets and even test artifacts.

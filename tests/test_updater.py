@@ -47,8 +47,15 @@ class UpdaterTests(unittest.TestCase):
         self.home = Path(tempfile.mkdtemp(prefix='case-', dir=RUN))
         self.install = self.home / 'install'
         self.install.mkdir()
+        self.bin = self.home / 'bin'
+        self.bin.mkdir()
+        systemctl = self.bin / 'systemctl'
+        systemctl.write_text('#!/bin/sh\nexit 1\n')
+        systemctl.chmod(0o755)
+        self.env = {**os.environ, 'PATH': str(self.bin) + ':' + os.environ['PATH']}
     def release(self, version='v2.2.0', files=None, extra=None, asset_name='ipad-dashboard.tar.gz'):
-        files = files or {'src/index.html': b'new dashboard', 'src/backend.py': b'new backend', 'scripts/start.sh': b'#!/bin/bash\n', 'update.sh': b'#!/bin/bash\n'}
+        files = dict(files or {'src/index.html': b'new dashboard', 'src/backend.py': b'new backend', 'scripts/start.sh': b'#!/bin/bash\n', 'update.sh': b'#!/bin/bash\n'})
+        files.setdefault('VERSION', (version[1:] + '\n').encode())
         manifest = {'version': version, 'files': {k: hashlib.sha256(v).hexdigest() for k, v in files.items()}}
         stream = io.BytesIO()
         with tarfile.open(fileobj=stream, mode='w:gz') as tf:
@@ -60,7 +67,7 @@ class UpdaterTests(unittest.TestCase):
                 tf.addfile(info, io.BytesIO(data) if data is not None else None)
         Handler.routes = {'/latest': json.dumps({'tag_name': 'v2.2.0', 'assets': [{'name': asset_name, 'browser_download_url': self.url + '/asset'}]}).encode(), '/asset': stream.getvalue()}
     def run_update(self, *args, env=None):
-        return subprocess.run(['bash', str(ROOT / 'update.sh'), '--install-dir', str(self.install), '--release-api', self.url + '/latest', '--yes', *args], text=True, capture_output=True, timeout=20, env=env)
+        return subprocess.run(['bash', str(ROOT / 'update.sh'), '--install-dir', str(self.install), '--release-api', self.url + '/latest', '--yes', *args], text=True, capture_output=True, timeout=20, env=env or self.env)
     def test_fresh_install_preserves_user_data(self):
         (self.install / 'src/photos').mkdir(parents=True)
         (self.install / 'src/photos/secret.jpg').write_bytes(b'private photo')
@@ -88,7 +95,7 @@ class UpdaterTests(unittest.TestCase):
         state_path.write_text(json.dumps(state))
         files = {'src/index.html': b'new dashboard', 'src/backend.py': b'new backend', 'scripts/start.sh': b'#!/bin/bash\n', 'update.sh': b'#!/bin/bash\necho new version\n'}
         self.release(files=files)
-        proc = subprocess.run([str(installed), '--release-api', self.url + '/latest', '--yes'], text=True, capture_output=True, timeout=20)
+        proc = subprocess.run([str(installed), '--release-api', self.url + '/latest', '--yes'], text=True, capture_output=True, timeout=20, env=self.env)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(installed.read_bytes(), files['update.sh'])
         self.assertTrue(os.access(installed, os.X_OK))
@@ -145,7 +152,7 @@ class UpdaterTests(unittest.TestCase):
         self.assertNotEqual(rejected.returncode, 0)
         for name, (data, _, _) in old.items(): self.assertEqual((self.install / name).read_bytes(), data)
         master, slave = pty.openpty()
-        proc = subprocess.Popen(['bash', str(ROOT / 'update.sh'), '--install-dir', str(self.install), '--release-api', self.url + '/latest', '--yes'], stdin=slave, stdout=slave, stderr=slave, text=False)
+        proc = subprocess.Popen(['bash', str(ROOT / 'update.sh'), '--install-dir', str(self.install), '--release-api', self.url + '/latest', '--yes'], stdin=slave, stdout=slave, stderr=slave, env=self.env, text=False)
         os.close(slave)
         os.write(master, b'MIGRATE\n')
         proc.wait(timeout=20)
@@ -181,7 +188,7 @@ class UpdaterTests(unittest.TestCase):
         files = {'src/index.html': b'new', 'src/backend.py': b'backend', 'scripts/start.sh': b'#!/bin/bash\n', 'update.sh': b'#!/bin/bash\n', 'README.md': b'release doc', 'requirements.txt': b'release dependency'}
         self.release(files=files)
         master, slave = pty.openpty()
-        proc = subprocess.Popen(['bash', str(ROOT / 'update.sh'), '--install-dir', str(self.install), '--release-api', self.url + '/latest', '--yes'], stdin=slave, stdout=slave, stderr=slave)
+        proc = subprocess.Popen(['bash', str(ROOT / 'update.sh'), '--install-dir', str(self.install), '--release-api', self.url + '/latest', '--yes'], stdin=slave, stdout=slave, stderr=slave, env=self.env)
         os.close(slave); os.write(master, b'MIGRATE\n'); proc.wait(timeout=20)
         output = b''
         try:
@@ -198,10 +205,10 @@ class UpdaterTests(unittest.TestCase):
         path = self.install / 'src/index.html'; path.write_bytes(b'old')
         self.release()
         command = ['bash', str(ROOT / 'update.sh'), '--install-dir', str(self.install), '--release-api', self.url + '/latest', '--yes']
-        piped = subprocess.run(command, input='MIGRATE\n', text=True, capture_output=True, timeout=20)
+        piped = subprocess.run(command, input='MIGRATE\n', text=True, capture_output=True, timeout=20, env=self.env)
         self.assertNotEqual(piped.returncode, 0)
         master, slave = pty.openpty()
-        proc = subprocess.Popen(command, stdin=slave, stdout=slave, stderr=slave)
+        proc = subprocess.Popen(command, stdin=slave, stdout=slave, stderr=slave, env=self.env)
         os.close(slave); os.write(master, b'no\n'); proc.wait(timeout=20)
         os.close(master)
         self.assertNotEqual(proc.returncode, 0)
@@ -233,6 +240,31 @@ class UpdaterTests(unittest.TestCase):
         proc = self.run_update()
         self.assertNotEqual(proc.returncode, 0)
         self.assertIn('Checksum mismatch', proc.stderr)
+        self.assertEqual(list(self.install.iterdir()), [])
+
+    def test_unmanaged_version_conflict_requires_migration_approval(self):
+        (self.install / 'VERSION').write_text('2.1.0\n')
+        self.release()
+        proc = self.run_update()
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn('VERSION', proc.stdout)
+        self.assertEqual((self.install / 'VERSION').read_text(), '2.1.0\n')
+        self.assertFalse((self.install / '.ipad-dashboard-update-state.json').exists())
+
+    def test_modified_managed_version_aborts_before_install(self):
+        self.release()
+        first = self.run_update()
+        self.assertEqual(first.returncode, 0, first.stderr)
+        (self.install / 'VERSION').write_text('9.9.9\n')
+        proc = self.run_update()
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertEqual((self.install / 'VERSION').read_text(), '9.9.9\n')
+
+    def test_release_version_file_mismatch_rejected(self):
+        self.release(files={'VERSION': b'2.1.0\n', 'src/index.html': b'x', 'src/backend.py': b'x', 'scripts/start.sh': b'x', 'update.sh': b'x'})
+        proc = self.run_update()
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn('VERSION and release tag mismatch', proc.stderr)
         self.assertEqual(list(self.install.iterdir()), [])
 
     def test_reject_version_mismatch_before_writes(self):
@@ -320,7 +352,7 @@ class UpdaterTests(unittest.TestCase):
         self.assertEqual(state['version'], 'v2.2.0')
 
     def test_systemd_detection_never_restarts_service(self):
-        bin_dir = self.home / 'bin'; bin_dir.mkdir()
+        bin_dir = self.home / 'active-bin'; bin_dir.mkdir()
         command = bin_dir / 'systemctl'
         command.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "' + str(self.home / 'calls') + '"\nexit 0\n')
         command.chmod(0o755)
