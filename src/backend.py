@@ -14,7 +14,17 @@ from urllib.parse import urlparse, parse_qs
 from datetime import datetime
 
 PORT = 8888
-VERSION = "2.2.1"  # نسخه سرور
+
+# Read version from VERSION file
+def get_version():
+    version_file = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'VERSION')
+    try:
+        with open(version_file, 'r') as f:
+            return f.read().strip()
+    except FileNotFoundError:
+        return "2.2.1"  # Fallback
+
+VERSION = get_version()
 
 class DashboardHandler(http.server.SimpleHTTPRequestHandler):
     

@@ -2275,7 +2275,7 @@
         var currentVersion = null;
         var versionCheckInterval = 60000; // Check every 60 seconds
 
-        function checkVersion() {
+        function fetchAndApplyVersion() {
             fetch(API_BASE + '/api/version')
                 .then(function(response) {
                     if (!response.ok) throw new Error('Version API error');
@@ -2285,8 +2285,9 @@
                     var serverVersion = data.version;
                     
                     if (currentVersion === null) {
-                        // First check - store current version
+                        // First load - apply version to UI
                         currentVersion = serverVersion;
+                        applyVersionToUI(serverVersion);
                         console.log('Dashboard version:', currentVersion);
                     } else if (currentVersion !== serverVersion) {
                         // Version changed - force reload with cache clear
@@ -2308,6 +2309,27 @@
                 .catch(function(error) {
                     console.error('Version check failed:', error);
                 });
+        }
+
+        function applyVersionToUI(version) {
+            var versionString = 'iPad Dashboard v' + version;
+            
+            // Update page title
+            document.title = versionString;
+            
+            // Update logo in header
+            var logoElement = document.querySelector('.logo');
+            if (logoElement) {
+                logoElement.textContent = versionString;
+            }
+            
+            // Update translation objects
+            translations.fa.title = versionString;
+            translations.en.title = versionString;
+        }
+
+        function checkVersion() {
+            fetchAndApplyVersion();
         }
 
         // ========== Initialization ==========
