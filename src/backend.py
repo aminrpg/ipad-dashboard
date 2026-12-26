@@ -10,10 +10,59 @@ import json
 import subprocess
 import os
 import glob
+import ipaddress
 import re
 from urllib.parse import urlparse, parse_qs
 from datetime import datetime
 
+# Only these settings are public; user-supplied credentials are never returned.
+DEFAULTS = {
+    'city': 'Tehran', 'country': 'Iran', 'language': 'fa', 'theme': 'auto',
+    'weather': {'api': 'open-meteo', 'units': 'metric', 'auto_location': True},
+    'display': {'show_aqi': True, 'show_sun_position': True,
+                'show_detailed_weather': True, 'photo_interval': 10, 'update_interval': 30},
+    'raspberry_pi': {'enabled': True, 'monitor_cpu': True,
+                     'monitor_memory': True, 'monitor_temperature': True},
+    'ps5': {'enabled': True, 'use_psnawp': True}
+}
+
+
+def load_config(path):
+    """Read and normalize public settings without modifying the user's file."""
+    try:
+        with open(path, encoding='utf-8') as f:
+            raw = json.load(f)
+    except (OSError, ValueError, UnicodeError):
+        raw = {}
+    if not isinstance(raw, dict):
+        raw = {}
+    result = {}
+    for key in ('city', 'country'):
+        value = raw.get(key)
+        valid = (isinstance(value, str) and 0 < len(value.strip()) <= 100
+                 and not any(c in value for c in '<>&\"\'')
+                 and all(c.isprintable() for c in value))
+        result[key] = value.strip() if valid else DEFAULTS[key]
+    for key, allowed in (('language', ('fa', 'en')), ('theme', ('auto', 'dark', 'light'))):
+        value = raw.get(key)
+        result[key] = value if isinstance(value, str) and value in allowed else DEFAULTS[key]
+    for section in ('weather', 'display', 'raspberry_pi', 'ps5'):
+        source = raw.get(section)
+        source = source if isinstance(source, dict) else {}
+        result[section] = {}
+        for key, default in DEFAULTS[section].items():
+            value = source.get(key)
+            if isinstance(default, bool):
+                valid = isinstance(value, bool)
+            elif isinstance(default, int):
+                valid = isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 86400
+            else:
+                allowed = {'api': ('open-meteo',), 'units': ('metric', 'imperial')}[key]
+                valid = isinstance(value, str) and value in allowed
+            result[section][key] = value if valid else default
+    return result
+
+CONFIG_PATH = os.path.join(os.path.dirname(__file__), '..', 'config.json')
 PORT = 8888
 
 # Read version from VERSION file
@@ -45,7 +94,9 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
         path = parsed_path.path
         
         # API endpoints
-        if path == '/api/pi-status':
+        if path == '/api/config':
+            self.send_json(load_config(CONFIG_PATH))
+        elif path == '/api/pi-status':
             self.handle_pi_status()
         elif path == '/api/ps5-status':
             self.handle_ps5_status()
@@ -76,50 +127,36 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
     def handle_pi_status(self):
         """Get Raspberry Pi system stats"""
         try:
-            # CPU usage
-            cpu_cmd = "top -bn1 | grep 'Cpu(s)' | awk '{print $2}' | cut -d'%' -f1"
-            cpu = subprocess.check_output(cpu_cmd, shell=True, text=True).strip()
-            
-            # Memory usage
-            mem_cmd = "free | grep Mem | awk '{printf \"%.1f\", $3/$2 * 100}'"
-            mem = subprocess.check_output(mem_cmd, shell=True, text=True).strip()
-            
-            # Disk usage
-            disk_cmd = "df -h / | tail -1 | awk '{print $5}'"
-            disk = subprocess.check_output(disk_cmd, shell=True, text=True).strip()
-            
-            # Disk space info (used/total)
-            disk_space_cmd = "df -h / | tail -1 | awk '{print $3 \"/\" $2}'"
-            disk_space = subprocess.check_output(disk_space_cmd, shell=True, text=True).strip()
-            
-            # Temperature (if available)
-            try:
-                temp_cmd = "cat /sys/class/thermal/thermal_zone0/temp"
-                temp_raw = subprocess.check_output(temp_cmd, shell=True, text=True).strip()
-                temp = f"{int(temp_raw)/1000:.1f}°C"
-            except:
-                temp = "N/A"
-            
-            # Uptime
-            uptime_cmd = "uptime -p"
-            uptime = subprocess.check_output(uptime_cmd, shell=True, text=True).strip()
-            
-            response = {
-                'status': 'online',
-                'cpu': f"{cpu}%",
-                'memory': f"{mem}%",
-                'disk': disk,
-                'disk_space': disk_space,
-                'temperature': temp,
-                'uptime': uptime
-            }
-            
+            flags = load_config(CONFIG_PATH)['raspberry_pi']
+            if not flags['enabled']:
+                self.send_json({'status': 'disabled'})
+                return
+            response = {'status': 'online'}
+            # Shell pipelines are fixed literals; no configuration is interpolated.
+            if flags['monitor_cpu']:
+                cpu_cmd = "top -bn1 | grep 'Cpu(s)' | awk '{print $2}' | cut -d'%' -f1"
+                response['cpu'] = subprocess.check_output(cpu_cmd, shell=True, text=True).strip() + '%'
+            if flags['monitor_memory']:
+                mem_cmd = "free | grep Mem | awk '{printf \"%.1f\", $3/$2 * 100}'"
+                response['memory'] = subprocess.check_output(mem_cmd, shell=True, text=True).strip() + '%'
+            response['disk'] = subprocess.check_output("df -h / | tail -1 | awk '{print $5}'", shell=True, text=True).strip()
+            response['disk_space'] = subprocess.check_output("df -h / | tail -1 | awk '{print $3 \"/\" $2}'", shell=True, text=True).strip()
+            if flags['monitor_temperature']:
+                try:
+                    with open('/sys/class/thermal/thermal_zone0/temp') as f:
+                        response['temperature'] = f"{int(f.read().strip())/1000:.1f}°C"
+                except (OSError, ValueError):
+                    response['temperature'] = 'N/A'
+            response['uptime'] = subprocess.check_output('uptime -p', shell=True, text=True).strip()
             self.send_json(response)
         except Exception as e:
             self.send_json({'status': 'error', 'message': str(e)}, 500)
     
     def handle_ps5_status(self):
-        """Check PS5 network presence"""
+        """Check PS5 network presence; PSNAWP gameplay is not implemented."""
+        if not load_config(CONFIG_PATH)['ps5']['enabled']:
+            self.send_json({'status': 'disabled'})
+            return
         try:
             ps5_ip = None
             
@@ -130,6 +167,11 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
                     ps5_ip = config.get('ps5_ip')
             
             if ps5_ip:
+                try:
+                    ipaddress.ip_address(ps5_ip)
+                except ValueError:
+                    self.send_json({'status': 'unknown', 'message': 'Invalid PS5 IP address'})
+                    return
                 # Quick ping
                 result = subprocess.run(
                     ['ping', '-c', '1', '-W', '1', ps5_ip],
@@ -160,40 +202,21 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
             self.send_json({'status': 'error', 'message': str(e)}, 500)
     
     def handle_weather(self):
-        """Get weather data with AQI and sun position"""
+        """Resolve the selected location before requesting weather."""
         try:
-            # Import weather API v2
-            import sys
-            sys.path.insert(0, os.path.dirname(__file__))
-            from weather_api_v2 import get_weather_data, get_location_from_ip
-            
-            # Load config
-            config_path = os.path.join(os.path.dirname(__file__), '..', 'config.json')
-            config = {}
-            try:
-                with open(config_path, 'r') as f:
-                    config = json.load(f)
-            except:
-                config = {'city': 'Tehran', 'weather': {'auto_location': True}}
-            
-            # Get location
-            if config.get('weather', {}).get('auto_location', True):
-                location = get_location_from_ip()
-                if location:
-                    lat, lon, city = location['lat'], location['lon'], location['city']
-                else:
-                    # Fallback to Tehran
-                    lat, lon, city = 35.6892, 51.3890, config.get('city', 'Tehran')
-            else:
-                # Use configured city (Tehran default)
-                lat, lon, city = 35.6892, 51.3890, config.get('city', 'Tehran')
-            
-            # Get weather data
-            weather = get_weather_data(lat, lon, city)
+            from weather_api_v2 import get_weather_data, get_location_from_ip, geocode_city, valid_location
+            config = load_config(CONFIG_PATH)
+            location = get_location_from_ip() if config['weather']['auto_location'] else None
+            if not isinstance(location, dict) or not valid_location(location.get('lat'), location.get('lon'), location.get('city')):
+                location = geocode_city(config['city'], config['country'])
+            if not location:
+                self.send_json({'status': 'error', 'message': 'Unable to resolve configured weather location'})
+                return
+            weather = get_weather_data(location['lat'], location['lon'], location['city'],
+                                       units=config['weather']['units'])
             self.send_json(weather)
-            
-        except Exception as e:
-            self.send_json({'status': 'error', 'message': str(e)}, 500)
+        except Exception:
+            self.send_json({'status': 'error', 'message': 'Unable to retrieve weather'}, 500)
     
     def handle_services(self):
         """Check Docker services status"""

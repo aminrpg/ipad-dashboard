@@ -28,7 +28,32 @@ def get_location_from_ip():
     return None
 
 
-def get_weather_data(lat=35.6892, lon=51.3890, city="Tehran"):
+def geocode_city(city, country):
+    """Resolve a city in the configured country using Open-Meteo geocoding."""
+    params = {'name': city, 'count': 100, 'language': 'en', 'format': 'json'}
+    url = 'https://geocoding-api.open-meteo.com/v1/search?' + urllib.parse.urlencode(params)
+    try:
+        with urllib.request.urlopen(url, timeout=10) as response:
+            data = json.loads(response.read().decode('utf-8'))
+        for item in data.get('results', []):
+            names = (item.get('country', ''), item.get('country_code', ''))
+            if not any(isinstance(name, str) and name.casefold() == country.casefold() for name in names):
+                continue
+            lat, lon, name = item.get('latitude'), item.get('longitude'), item.get('name')
+            if isinstance(name, str) and name.casefold() == city.casefold() and valid_location(lat, lon, name):
+                return {'lat': lat, 'lon': lon, 'city': name}
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    return None
+
+
+def valid_location(lat, lon, city):
+    return (isinstance(lat, (int, float)) and not isinstance(lat, bool) and -90 <= lat <= 90
+            and isinstance(lon, (int, float)) and not isinstance(lon, bool) and -180 <= lon <= 180
+            and isinstance(city, str) and bool(city.strip()))
+
+
+def get_weather_data(lat=35.6892, lon=51.3890, city="Tehran", units='metric'):
     """
     Get comprehensive weather data including AQI and sun position
     Default: Tehran coordinates
@@ -44,6 +69,10 @@ def get_weather_data(lat=35.6892, lon=51.3890, city="Tehran"):
             'forecast_days': 1
         }
         
+        if units not in ('metric', 'imperial'):
+            raise ValueError('Unsupported weather units')
+        if units == 'imperial':
+            weather_params.update(temperature_unit='fahrenheit', wind_speed_unit='mph', precipitation_unit='inch')
         weather_url = 'https://api.open-meteo.com/v1/forecast?' + urllib.parse.urlencode(weather_params)
         
         with urllib.request.urlopen(weather_url, timeout=10) as response:
@@ -80,6 +109,7 @@ def get_weather_data(lat=35.6892, lon=51.3890, city="Tehran"):
         
         result = {
             'status': 'success',
+            'units': units,
             'location': {
                 'city': city,
                 'lat': lat,
