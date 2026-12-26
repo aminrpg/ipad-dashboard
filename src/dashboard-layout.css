@@ -57,6 +57,14 @@
 #ps5Content { display: block; padding: 0; }
 .status-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--border-color); }
 #photoContainer > .loading { height: 100%; text-align: center; }
+/* Flexbox gap is not supported by iOS 12. */
+.header-controls, .pi-info-card { gap: 0; }
+.header-controls .control-button + .control-button { margin-left: 8px; }
+html[lang="en"] .sidebar, html[lang="en"] .carousel-slide,
+html[lang="en"] #piSlide, html[lang="en"] #sunWidget { direction: ltr; }
+html[lang="en"] .aqi-detail-item + .aqi-detail-item { margin-right: 0; margin-left: 16px; }
+html[lang="en"] .pi-card-icon { margin-left: 0; margin-right: 6px; }
+html[lang="en"] .pi-metric-icon { margin: 0 4px 0 0; }
 @media (max-width: 800px) {
     .sidebar { width: 170px; flex-basis: 170px; }
     .bottom-row { flex-basis: 220px; }

@@ -1429,7 +1429,7 @@
             font-size: 13px;
         }
     </style>
-    <link rel="stylesheet" href="dashboard-layout.css?v=2.2.1">
+    <link rel="stylesheet" href="dashboard-layout.css?v=2.2.1-config">
 </head>
 <body>
     <div class="container">
@@ -1525,866 +1525,119 @@
     </div>
 
     <script>
-        // ========== Configuration ==========
-        var API_BASE = window.location.origin;
-        var REFRESH_INTERVALS = {
-            clock: 1000,
-            weather: 300000,
-            piStatus: 30000,
-            ps5Status: 30000,
-            photos: 5000,
-            carousel: 10000
-        };
-
-        var currentPhotoIndex = 0;
-        var photosList = [];
-        var carouselSlides = [];
-        var currentSlideIndex = 0;
-        var carouselTimer = null;
-        var ps5IsPlaying = false;
-
-        // ========== Theme Management ==========
-        function initTheme() {
-            var savedTheme = 'dark';
-            try { savedTheme = localStorage.getItem('theme') || 'dark'; } catch (error) {}
-            document.documentElement.setAttribute('data-theme', savedTheme);
-            updateThemeIcon(savedTheme);
-        }
-
-        function toggleTheme() {
-            var currentTheme = document.documentElement.getAttribute('data-theme');
-            var newTheme = currentTheme === 'dark' ? 'light' : 'dark';
-            document.documentElement.setAttribute('data-theme', newTheme);
-            try { localStorage.setItem('theme', newTheme); } catch (error) {}
-            updateThemeIcon(newTheme);
-        }
-
-        function updateThemeIcon(theme) {
-            var icon = document.getElementById('themeIcon');
-            icon.textContent = theme === 'dark' ? '🌙' : '☀️';
-        }
-
-        // ========== ES5 Helper: padStart polyfill ==========
-        function padStart(str, targetLength, padString) {
-            str = String(str);
-            targetLength = targetLength >> 0;
-            padString = String(typeof padString !== 'undefined' ? padString : ' ');
-            if (str.length >= targetLength) {
-                return str;
-            }
-            targetLength = targetLength - str.length;
-            if (targetLength > padString.length) {
-                // Manually repeat the padString
-                var repeatedPad = '';
-                for (var i = 0; i < Math.ceil(targetLength / padString.length); i++) {
-                    repeatedPad += padString;
-                }
-                padString = repeatedPad;
-            }
-            return padString.slice(0, targetLength) + str;
-        }
-
-        // ========== Jalali Calendar Conversion ==========
-        function gregorianToJalali(gy, gm, gd) {
-            var g_d_m = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
-            var jy = (gy <= 1600) ? 0 : 979;
-            gy -= (gy <= 1600) ? 621 : 1600;
-            var gy2 = (gm > 2) ? (gy + 1) : gy;
-            var days = (365 * gy) + (Math.floor((gy2 + 3) / 4)) - (Math.floor((gy2 + 99) / 100)) + 
-                       (Math.floor((gy2 + 399) / 400)) - 80 + gd + g_d_m[gm - 1];
-            jy += 33 * Math.floor(days / 12053);
-            days %= 12053;
-            jy += 4 * Math.floor(days / 1461);
-            days %= 1461;
-            if (days > 365) {
-                jy += Math.floor((days - 1) / 365);
-                days = (days - 1) % 365;
-            }
-            var jm = (days < 186) ? 1 + Math.floor(days / 31) : 7 + Math.floor((days - 186) / 30);
-            var jd = 1 + ((days < 186) ? (days % 31) : ((days - 186) % 30));
-            return { jy: jy, jm: jm, jd: jd };
-        }
-
-        // ========== Analog Clock ==========
-        function initClockMarks() {
-            var marksContainer = document.getElementById('clockMarks');
-            var html = '';
-            for (var i = 0; i < 60; i++) {
-                var angle = i * 6;
-                var isHour = i % 5 === 0;
-                var className = isHour ? 'clock-mark hour-mark' : 'clock-mark';
-                html += '<div class="' + className + '" style="transform: rotate(' + angle + 'deg)"></div>';
-            }
-            marksContainer.innerHTML = html;
-        }
-
-        function updateClock() {
-            var now = new Date();
-            
-            // Analog clock hands
-            var hours = now.getHours() % 12;
-            var minutes = now.getMinutes();
-            var seconds = now.getSeconds();
-            
-            var hourAngle = (hours * 30) + (minutes * 0.5);
-            var minuteAngle = minutes * 6;
-            var secondAngle = seconds * 6;
-            
-            document.getElementById('hourHand').style.transform = 'rotate(' + hourAngle + 'deg)';
-            document.getElementById('minuteHand').style.transform = 'rotate(' + minuteAngle + 'deg)';
-            document.getElementById('secondHand').style.transform = 'rotate(' + secondAngle + 'deg)';
-            
-            // Digital time
-            var hours = now.getHours();
-            var minutes = now.getMinutes();
-            var seconds = now.getSeconds();
-            var timeStr = padStart(hours, 2, '0') + ':' +
-                         padStart(minutes, 2, '0') + ':' +
-                         padStart(seconds, 2, '0');
-            document.getElementById('digitalTime').textContent = timeStr;
-            
-            // Date (once per minute)
-            if (seconds === 0) {
-                updateDate(now);
-            }
-        }
-
-        function updateDate(now) {
-            var jDate = gregorianToJalali(now.getFullYear(), now.getMonth() + 1, now.getDate());
-            var jMonths = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
-            var dateStr = jDate.jd + ' ' + jMonths[jDate.jm - 1] + ' ' + jDate.jy;
-            document.getElementById('clockDate').textContent = dateStr;
-        }
-
-        // ========== Weather ==========
-        function fetchWeather() {
-            fetch(API_BASE + '/api/weather')
-                .then(function(response) {
-                    if (!response.ok) throw new Error('Weather API error');
-                    return response.json();
-                })
-                .then(function(data) {
-                    if (data.status === 'success') {
-                        renderWeatherWidgets(data);
-                    } else {
-                        throw new Error(data.message || 'Unknown error');
-                    }
-                })
-                .catch(function(error) {
-                    // Show error in all widgets
-                    var errorHtml = '<div class="error" style="font-size: 11px; padding: 8px;">خطا: ' + error.message + '</div>';
-                    document.getElementById('tempWidget').innerHTML = errorHtml;
-                    document.getElementById('aqiWidget').innerHTML = errorHtml;
-                    document.getElementById('sunWidget').innerHTML = errorHtml;
-                    document.getElementById('statsWidget').innerHTML = errorHtml;
-                });
-        }
-
-        function renderWeatherWidgets(data) {
-            var current = data.current;
-            var sun = data.sun;
-            var aqi = data.air_quality;
-            var location = data.location;
-
-            // 1. Temperature Widget
-            var tempHtml = '<div class="temp-widget-icon">' + current.icon + '</div>' +
-                '<div class="temp-widget-value">' + Math.round(current.temperature) + '°</div>' +
-                '<div class="temp-widget-desc">' + current.description + '</div>' +
-                '<div class="temp-widget-location">📍 ' + location.city + '</div>';
-            document.getElementById('tempWidget').innerHTML = tempHtml;
-
-            // 2. AQI Widget
-            var aqiHtml = aqi && aqi.level && aqi.aqi !== null && aqi.aqi !== undefined ? '<div class="aqi-widget-badge" style="background-color: ' + aqi.level.color + '; color: #000;">' +
-                aqi.aqi +
-                '</div>' +
-                '<div class="aqi-widget-label">' + aqi.level.level + '</div>' +
-                '<div class="aqi-widget-details">' +
-                    '<div class="aqi-detail-item">' +
-                        '<div class="aqi-detail-label">PM2.5</div>' +
-                        '<div class="aqi-detail-value">' + (typeof aqi.pm25 === 'number' ? aqi.pm25.toFixed(1) : '—') + '</div>' +
-                    '</div>' +
-                    '<div class="aqi-detail-item">' +
-                        '<div class="aqi-detail-label">PM10</div>' +
-                        '<div class="aqi-detail-value">' + (typeof aqi.pm10 === 'number' ? aqi.pm10.toFixed(1) : '—') + '</div>' +
-                    '</div>' +
-                '</div>' : '<div class="aqi-widget-label">کیفیت هوا در دسترس نیست</div>';
-            document.getElementById('aqiWidget').innerHTML = aqiHtml;
-
-            // 3. Sun Widget
-            var sunPosition = calculateSunPosition(sun.sunrise, sun.sunset);
-            var sunHtml = '<div class="sun-mini-arc">' +
-                    '<div class="sun-mini-arc-bg"></div>' +
-                    '<div class="sun-mini-indicator" style="left: calc(10% + ' + (sunPosition * 0.8) + '%); bottom: ' + (Math.sin(sunPosition * Math.PI / 100) * 64 - 10) + 'px">☀️</div>' +
-                '</div>' +
-                '<div class="sun-widget-times">' +
-                    '<span>🌅 ' + formatTime(sun.sunrise) + '</span>' +
-                    '<span>🌇 ' + formatTime(sun.sunset) + '</span>' +
-                '</div>' +
-                '<div class="sun-widget-uv">UV Index: ' + (typeof sun.uv_index === 'number' ? sun.uv_index.toFixed(1) : '—') + '</div>';
-            document.getElementById('sunWidget').innerHTML = sunHtml;
-
-            // 4. Stats Widget
-            var statsHtml = '<div class="stats-grid">' +
-                '<div class="stats-grid-item">' +
-                    '<div class="stats-item-value">' + Math.round(current.feels_like) + '°C</div>' +
-                    '<div class="stats-item-label">احساس دما</div>' +
-                '</div>' +
-                '<div class="stats-grid-item">' +
-                    '<div class="stats-item-value">' + current.humidity + '%</div>' +
-                    '<div class="stats-item-label">رطوبت</div>' +
-                '</div>' +
-                '<div class="stats-grid-item">' +
-                    '<div class="stats-item-value">' + current.wind_speed.toFixed(1) + '</div>' +
-                    '<div class="stats-item-label">باد (km/h)</div>' +
-                '</div>' +
-                '<div class="stats-grid-item">' +
-                    '<div class="stats-item-value">' + Math.round(current.pressure) + '</div>' +
-                    '<div class="stats-item-label">فشار (hPa)</div>' +
-                '</div>' +
-            '</div>';
-            document.getElementById('statsWidget').innerHTML = statsHtml;
-        }
-
-        function calculateSunPosition(sunrise, sunset) {
-            var now = new Date();
-            var sunriseTime = new Date(sunrise);
-            var sunsetTime = new Date(sunset);
-            
-            if (now < sunriseTime) return 0;
-            if (now > sunsetTime) return 100;
-            
-            var totalDaylight = sunsetTime - sunriseTime;
-            var elapsed = now - sunriseTime;
-            var percentage = (elapsed / totalDaylight) * 100;
-            
-            return Math.max(0, Math.min(100, percentage));
-        }
-
-        function formatTime(isoString) {
-            var date = new Date(isoString);
-            var hours = date.getHours();
-            var minutes = date.getMinutes();
-            return padStart(hours, 2, '0') + ':' + padStart(minutes, 2, '0');
-        }
-
-        // ========== Raspberry Pi Status ==========
-        function fetchPiStatus() {
-            fetch(API_BASE + '/api/pi-status')
-                .then(function(response) {
-                    if (!response.ok) throw new Error('Pi API error');
-                    return response.json();
-                })
-                .then(function(data) {
-                    renderPiStatus(data);
-                })
-                .catch(function(error) {
-                    document.getElementById('piContent').innerHTML = 
-                        '<div class="error">خطا در دریافت وضعیت Pi: ' + error.message + '</div>';
-                });
-        }
-
-        function renderPiStatus(data) {
-            if (data.cpu_usage === undefined && data.cpu !== undefined) data.cpu_usage = data.cpu;
-            if (data.memory_usage === undefined && data.memory !== undefined) data.memory_usage = data.memory;
-            if (data.disk_usage === undefined && data.disk !== undefined) data.disk_usage = data.disk;
-            
-            var status = data.status || 'unknown';
-            var statusDot = status === 'online' ? 
-                '<span class="status-indicator status-online"></span>' :
-                '<span class="status-indicator status-offline"></span>';
-            
-            var html = '<div class="pi-status-grid">';
-            
-            if (status === 'online') {
-                // Server IP
-                html += '<div class="pi-info-card">' +
-                    '<div class="pi-card-icon">🌐</div>' +
-                    '<div class="pi-card-content">' +
-                        '<div class="pi-card-label">Server IP</div>' +
-                        '<div class="pi-card-value" id="serverIP">Loading...</div>' +
-                    '</div>' +
-                '</div>';
-                
-                // Uptime
-                if (data.uptime) {
-                    html += '<div class="pi-info-card">' +
-                        '<div class="pi-card-icon">⏱️</div>' +
-                        '<div class="pi-card-content">' +
-                            '<div class="pi-card-label">Uptime</div>' +
-                            '<div class="pi-card-value">' + data.uptime + '</div>' +
-                        '</div>' +
-                    '</div>';
-                }
-                
-                // CPU with progress bar
-                if (data.cpu_usage !== undefined) {
-                    var cpuValue = parseFloat(data.cpu_usage);
-                    var cpuColor = cpuValue > 80 ? '#ff5757' : cpuValue > 60 ? '#fbbf24' : '#00d26a';
-                    html += '<div class="pi-metric-card">' +
-                        '<div class="pi-metric-header">' +
-                            '<span class="pi-metric-icon">⚡</span>' +
-                            '<span class="pi-metric-label">CPU</span>' +
-                            '<span class="pi-metric-value" style="color: ' + cpuColor + '">' + cpuValue.toFixed(1) + '%</span>' +
-                        '</div>' +
-                        '<div class="pi-progress-bar">' +
-                            '<div class="pi-progress-fill" style="width: ' + cpuValue + '%; background: ' + cpuColor + '"></div>' +
-                        '</div>' +
-                    '</div>';
-                }
-                
-                // RAM with progress bar
-                if (data.memory_usage) {
-                    var memMatch = data.memory_usage.match(/(\d+(\.\d+)?)/);
-                    var memValue = memMatch ? parseFloat(memMatch[1]) : 0;
-                    var memColor = memValue > 80 ? '#ff5757' : memValue > 60 ? '#fbbf24' : '#00d26a';
-                    html += '<div class="pi-metric-card">' +
-                        '<div class="pi-metric-header">' +
-                            '<span class="pi-metric-icon">💾</span>' +
-                            '<span class="pi-metric-label">RAM</span>' +
-                            '<span class="pi-metric-value" style="color: ' + memColor + '">' + data.memory_usage + '</span>' +
-                        '</div>' +
-                        '<div class="pi-progress-bar">' +
-                            '<div class="pi-progress-fill" style="width: ' + memValue + '%; background: ' + memColor + '"></div>' +
-                        '</div>' +
-                    '</div>';
-                }
-                
-                // Disk with progress bar and space info
-                if (data.disk_usage || data.disk) {
-                    var diskUsage = data.disk_usage || data.disk;
-                    var diskMatch = diskUsage.match(/(\d+(\.\d+)?)/);
-                    var diskValue = diskMatch ? parseFloat(diskMatch[1]) : 0;
-                    var diskColor = diskValue > 80 ? '#ff5757' : diskValue > 60 ? '#fbbf24' : '#00d26a';
-                    var diskLabel = data.disk_space ? 'Disk (' + data.disk_space + ')' : 'Disk';
-                    html += '<div class="pi-metric-card">' +
-                        '<div class="pi-metric-header">' +
-                            '<span class="pi-metric-icon">💿</span>' +
-                            '<span class="pi-metric-label">' + diskLabel + '</span>' +
-                            '<span class="pi-metric-value" style="color: ' + diskColor + '">' + diskUsage + '</span>' +
-                        '</div>' +
-                        '<div class="pi-progress-bar">' +
-                            '<div class="pi-progress-fill" style="width: ' + diskValue + '%; background: ' + diskColor + '"></div>' +
-                        '</div>' +
-                    '</div>';
-                }
-                
-                // Temperature
-                if (data.temperature) {
-                    var tempMatch = data.temperature.match(/(-?\d+(\.\d+)?)/);
-                    var tempValue = tempMatch ? parseFloat(tempMatch[1]) : 0;
-                    var tempColor = tempValue > 70 ? '#ff5757' : tempValue > 60 ? '#fbbf24' : '#00d26a';
-                    html += '<div class="pi-metric-card">' +
-                        '<div class="pi-metric-header">' +
-                            '<span class="pi-metric-icon">🌡️</span>' +
-                            '<span class="pi-metric-label">Temp</span>' +
-                            '<span class="pi-metric-value" style="color: ' + tempColor + '">' + data.temperature + '</span>' +
-                        '</div>' +
-                        '<div class="pi-progress-bar">' +
-                            '<div class="pi-progress-fill" style="width: ' + (tempValue > 85 ? 100 : (tempValue / 85 * 100)) + '%; background: ' + tempColor + '"></div>' +
-                        '</div>' +
-                    '</div>';
-                }
-            } else {
-                html += '<div class="pi-offline">' +
-                    '<div class="pi-offline-icon">🔴</div>' +
-                    '<div class="pi-offline-text">Raspberry Pi آفلاین است</div>' +
-                '</div>';
-            }
-            
-            html += '</div>';
-            document.getElementById('piContent').innerHTML = html;
-            
-            // Fetch server IP separately
-            if (status === 'online') {
-                fetch(API_BASE + '/api/server-ip')
-                    .then(function(response) { return response.json(); })
-                    .then(function(data) {
-                        var ipElement = document.getElementById('serverIP');
-                        if (ipElement && data.ip) {
-                            ipElement.textContent = data.ip;
-                        }
-                    })
-                    .catch(function() {
-                        var ipElement = document.getElementById('serverIP');
-                        if (ipElement) {
-                            ipElement.textContent = 'N/A';
-                        }
-                    });
-            }
-        }
-
-        // ========== PS5 Status ==========
-        function fetchPS5Status() {
-            fetch(API_BASE + '/api/ps5-status')
-                .then(function(response) {
-                    if (!response.ok) throw new Error('PS5 API error');
-                    return response.json();
-                })
-                .then(function(data) {
-                    var wasPlaying = ps5IsPlaying;
-                    ps5IsPlaying = (data.status === 'playing');
-                    
-                    renderPS5Status(data);
-                    
-                    // Rebuild carousel if PS5 playing status changed
-                    if (wasPlaying !== ps5IsPlaying) {
-                        buildCarousel();
-                    }
-                })
-                .catch(function(error) {
-                    ps5IsPlaying = false;
-                    buildCarousel();
-                    document.getElementById('ps5Content').innerHTML = 
-                        '<div class="error">خطا در دریافت وضعیت PS5: ' + error.message + '</div>';
-                });
-        }
-
-        function renderPS5Status(data) {
-            var status = data.status || 'unknown';
-            var statusDot = status === 'online' || status === 'playing' ? 
-                '<span class="status-indicator status-online"></span>' :
-                '<span class="status-indicator status-offline"></span>';
-            
-            var html = '<div class="status-info">';
-            
-            html += '<div class="status-row">' +
-                '<span class="status-label">وضعیت</span>' +
-                '<span class="status-value">' + statusDot + 
-                (status === 'playing' ? 'در حال بازی' : status === 'online' ? 'آنلاین' : 'آفلاین') + '</span>' +
-            '</div>';
-            
-            if (data.game && (status === 'online' || status === 'playing')) {
-                html += '<div class="status-row">' +
-                    '<span class="status-label">بازی فعلی</span>' +
-                    '<span class="status-value">' + data.game + '</span>' +
-                '</div>';
-            }
-            
-            if (data.last_online) {
-                html += '<div class="status-row">' +
-                    '<span class="status-label">آخرین فعالیت</span>' +
-                    '<span class="status-value">' + data.last_online + '</span>' +
-                '</div>';
-            }
-            
-            html += '</div>';
-            document.getElementById('ps5Content').innerHTML = html;
-        }
-
-        // ========== Photos Slideshow (Enhanced) ==========
-        var currentPhotoIndex = 0;
-        var photosList = [];
-        var photoTimer = null;
-
-        function loadPhotos() {
-            fetch(API_BASE + '/api/photos')
-                .then(function(response) {
-                    if (!response.ok) throw new Error('Photos API error');
-                    return response.json();
-                })
-                .then(function(data) {
-                    if (data.photos && data.photos.length > 0) {
-                        photosList = data.photos;
-                        currentPhotoIndex = 0;
-                        initPhotoSlideshow();
-                    } else {
-                        stopPhotoSlideshow();
-                        photosList = [];
-                        document.getElementById('photoContainer').innerHTML = 
-                            '<div class="loading">هیچ عکسی یافت نشد</div>';
-                    }
-                })
-                .catch(function(error) {
-                    stopPhotoSlideshow();
-                    photosList = [];
-                    document.getElementById('photoContainer').innerHTML = 
-                        '<div class="error">خطا در بارگذاری عکس‌ها: ' + error.message + '</div>';
-                });
-        }
-
-        function initPhotoSlideshow() {
-            var container = document.getElementById('photoContainer');
-            var html = '';
-            
-            // Create slides
-            for (var i = 0; i < photosList.length; i++) {
-                var activeClass = i === 0 ? ' active' : '';
-                html += '<div class="photo-slide' + activeClass + '">' +
-                    '<img src="' + API_BASE + (photosList[i].charAt(0) === '/' ? photosList[i] : '/photos/' + photosList[i]) + '" alt="Photo ' + (i + 1) + '">' +
-                '</div>';
-            }
-            
-            // Add counter
-            html += '<div class="photo-counter" id="photoCounter">1/' + photosList.length + '</div>';
-            
-            // Add controls
-            html += '<div class="photo-controls">' +
-                '<button class="photo-btn" onclick="previousPhoto()">◀</button>' +
-                '<button class="photo-btn" onclick="togglePhotoSlideshow()" id="photoPlayBtn">⏸</button>' +
-                '<button class="photo-btn" onclick="nextPhotoManual()">▶</button>' +
-            '</div>';
-            
-            // Add dots (only if 10 or fewer photos)
-            if (photosList.length <= 10) {
-                html += '<div class="photo-dots">';
-                for (var j = 0; j < photosList.length; j++) {
-                    var dotActive = j === 0 ? ' active' : '';
-                    html += '<div class="photo-dot' + dotActive + '" onclick="goToPhoto(' + j + ')"></div>';
-                }
-                html += '</div>';
-            }
-            
-            container.innerHTML = html;
-            
-            // Start auto-slideshow
-            if (photosList.length > 1) {
-                startPhotoSlideshow();
-            }
-        }
-
-        function showPhotoSlide(index) {
-            var slides = document.querySelectorAll('.photo-slide');
-            var dots = document.querySelectorAll('.photo-dot');
-            
-            for (var i = 0; i < slides.length; i++) {
-                slides[i].classList.remove('active');
-                if (dots[i]) dots[i].classList.remove('active');
-            }
-            
-            if (slides[index]) {
-                slides[index].classList.add('active');
-                if (dots[index]) dots[index].classList.add('active');
-            }
-            
-            var counter = document.getElementById('photoCounter');
-            if (counter) {
-                counter.textContent = (index + 1) + '/' + photosList.length;
-            }
-            
-            currentPhotoIndex = index;
-        }
-
-        function nextPhoto() {
-            if (photosList.length === 0) return;
-            var nextIndex = (currentPhotoIndex + 1) % photosList.length;
-            showPhotoSlide(nextIndex);
-        }
-        function nextPhotoManual() {
-            nextPhoto();
-        }
-
-        function previousPhoto() {
-            if (photosList.length === 0) return;
-            var prevIndex = (currentPhotoIndex - 1 + photosList.length) % photosList.length;
-            showPhotoSlide(prevIndex);
-        }
-
-        function goToPhoto(index) {
-            showPhotoSlide(index);
-        }
-
-        function startPhotoSlideshow() {
-            if (photoTimer) clearInterval(photoTimer);
-            photoTimer = setInterval(nextPhoto, REFRESH_INTERVALS.photos);
-        }
-
-        function stopPhotoSlideshow() {
-            if (photoTimer) {
-                clearInterval(photoTimer);
-                photoTimer = null;
-            }
-        }
-
-        function togglePhotoSlideshow() {
-            var btn = document.getElementById('photoPlayBtn');
-            if (photoTimer) {
-                stopPhotoSlideshow();
-                if (btn) btn.textContent = '▶';
-            } else {
-                startPhotoSlideshow();
-                if (btn) btn.textContent = '⏸';
-            }
-        }
-
-        // ========== Carousel Management ==========
-        function buildCarousel() {
-            if (carouselTimer) clearInterval(carouselTimer);
-            carouselTimer = null;
-            carouselSlides = [ps5IsPlaying ? 'ps5Slide' : 'photosSlide'];
-            currentSlideIndex = 0;
-            
-            // Show/hide PS5 slide based on playing status
-            var ps5Slide = document.getElementById('ps5Slide');
-            var photosSlide = document.getElementById('photosSlide');
-            
-            if (ps5IsPlaying) {
-                ps5Slide.style.display = 'flex';
-                photosSlide.style.display = 'none';
-            } else {
-                ps5Slide.style.display = 'none';
-                photosSlide.style.display = 'flex';
-            }
-            
-            showSlide(0);
-            buildIndicators();
-        }
-
-        function showSlide(index) {
-            // Hide all slides
-            var allSlides = document.querySelectorAll('.carousel-slide');
-            for (var i = 0; i < allSlides.length; i++) {
-                allSlides[i].classList.remove('active');
-            }
-            
-            // Show target slide
-            if (carouselSlides[index]) {
-                var targetSlide = document.getElementById(carouselSlides[index]);
-                if (targetSlide) {
-                    targetSlide.classList.add('active');
-                }
-            }
-            
-            // Update indicators
-            updateIndicators(index);
-        }
-
-        function nextSlide() {
-            currentSlideIndex = (currentSlideIndex + 1) % carouselSlides.length;
-            showSlide(currentSlideIndex);
-        }
-
-        function goToSlide(index) {
-            currentSlideIndex = index;
-            showSlide(currentSlideIndex);
-            
-            // Reset timer
-            if (carouselTimer) {
-                clearInterval(carouselTimer);
-                carouselTimer = setInterval(nextSlide, REFRESH_INTERVALS.carousel);
-            }
-        }
-
-        function buildIndicators() {
-            var container = document.getElementById('carouselIndicators');
-            container.innerHTML = '';
-            
-            for (var i = 0; i < carouselSlides.length; i++) {
-                var dot = document.createElement('div');
-                dot.className = 'carousel-dot';
-                dot.setAttribute('data-index', i);
-                
-                // ES5 closure workaround
-                (function(idx) {
-                    dot.onclick = function() {
-                        goToSlide(idx);
-                    };
-                })(i);
-                
-                container.appendChild(dot);
-            }
-            
-            updateIndicators(currentSlideIndex);
-        }
-
-        function updateIndicators(activeIndex) {
-            var dots = document.querySelectorAll('.carousel-dot');
-            for (var i = 0; i < dots.length; i++) {
-                if (i === activeIndex) {
-                    dots[i].classList.add('active');
-                } else {
-                    dots[i].classList.remove('active');
-                }
-            }
-        }
-
-        // ========== Language Toggle ==========
-        var currentLang = 'fa';
-        var translations = {
-            fa: {
-                title: 'iPad Dashboard',
-                loading: 'در حال بارگذاری...',
-                error: 'خطا در دریافت اطلاعات',
-                noPhotos: 'عکسی موجود نیست',
-                temp: 'دما',
-                feelsLike: 'احساس می‌شود',
-                humidity: 'رطوبت',
-                wind: 'باد',
-                pressure: 'فشار',
-                aqi: 'کیفیت هوا',
-                sunrise: 'طلوع',
-                sunset: 'غروب',
-                uvIndex: 'شاخص UV'
-            },
-            en: {
-                title: 'iPad Dashboard',
-                loading: 'Loading...',
-                error: 'Error loading data',
-                noPhotos: 'No photos available',
-                temp: 'Temperature',
-                feelsLike: 'Feels like',
-                humidity: 'Humidity',
-                wind: 'Wind',
-                pressure: 'Pressure',
-                aqi: 'Air Quality',
-                sunrise: 'Sunrise',
-                sunset: 'Sunset',
-                uvIndex: 'UV Index'
-            }
-        };
-
-        function initLanguage() {
-            var saved = localStorage.getItem('dashboard-lang');
-            if (saved && (saved === 'fa' || saved === 'en')) {
-                currentLang = saved;
-            }
-            applyLanguage();
-        }
-
-        function toggleLanguage() {
-            currentLang = currentLang === 'fa' ? 'en' : 'fa';
-            localStorage.setItem('dashboard-lang', currentLang);
-            applyLanguage();
-            
-            // Refresh data to apply language
-            fetchWeather();
-        }
-
-        function applyLanguage() {
-            var html = document.documentElement;
-            var langIcon = document.getElementById('langIcon');
-            var logo = document.querySelector('.logo');
-            
-            if (currentLang === 'en') {
-                html.setAttribute('dir', 'ltr');
-                html.setAttribute('lang', 'en');
-                langIcon.textContent = 'FA';
-                logo.textContent = translations.en.title;
-            } else {
-                html.setAttribute('dir', 'rtl');
-                html.setAttribute('lang', 'fa');
-                langIcon.textContent = 'EN';
-                logo.textContent = translations.fa.title;
-            }
-        }
-
-        function t(key) {
-            return translations[currentLang][key] || key;
-        }
-
-        // ========== Version Check & Auto-Update ==========
-        var currentVersion = null;
-        var versionCheckInterval = 60000; // Check every 60 seconds
-
-        function fetchAndApplyVersion() {
-            fetch(API_BASE + '/api/version')
-                .then(function(response) {
-                    if (!response.ok) throw new Error('Version API error');
-                    return response.json();
-                })
-                .then(function(data) {
-                    var serverVersion = data.version;
-                    
-                    if (currentVersion === null) {
-                        // First load - apply version to UI
-                        currentVersion = serverVersion;
-                        applyVersionToUI(serverVersion);
-                        console.log('Dashboard version:', currentVersion);
-                    } else if (currentVersion !== serverVersion) {
-                        // Version changed - force reload with cache clear
-                        console.log('New version detected:', serverVersion, '(was', currentVersion + ')');
-                        
-                        // Clear all caches
-                        if ('caches' in window) {
-                            caches.keys().then(function(names) {
-                                for (var i = 0; i < names.length; i++) {
-                                    caches.delete(names[i]);
-                                }
-                            });
-                        }
-                        
-                        // Force reload from server (bypass cache)
-                        window.location.reload(true);
-                    }
-                })
-                .catch(function(error) {
-                    console.error('Version check failed:', error);
-                });
-        }
-
-        function applyVersionToUI(version) {
-            var versionString = 'iPad Dashboard v' + version;
-            
-            // Update page title
-            document.title = versionString;
-            
-            // Update logo in header
-            var logoElement = document.querySelector('.logo');
-            if (logoElement) {
-                logoElement.textContent = versionString;
-            }
-            
-            // Update translation objects
-            translations.fa.title = versionString;
-            translations.en.title = versionString;
-        }
-
-        function checkVersion() {
-            fetchAndApplyVersion();
-        }
-
-        // ========== Initialization ==========
-        function init() {
-            initTheme();
-            initLanguage();
-            
-            document.getElementById('themeToggle').addEventListener('click', toggleTheme);
-            document.getElementById('langToggle').addEventListener('click', toggleLanguage);
-            
-            // Check version on startup and periodically
-            checkVersion();
-            setInterval(checkVersion, versionCheckInterval);
-            
-            // Initialize clock marks
-            initClockMarks();
-            
-            // Start clock updates
-            updateClock();
-            setInterval(updateClock, REFRESH_INTERVALS.clock);
-            
-            // Initialize date immediately
-            updateDate(new Date());
-            
-            fetchWeather();
-            setInterval(fetchWeather, REFRESH_INTERVALS.weather);
-            
-            fetchPiStatus();
-            setInterval(fetchPiStatus, REFRESH_INTERVALS.piStatus);
-            
-            fetchPS5Status();
-            setInterval(fetchPS5Status, REFRESH_INTERVALS.ps5Status);
-            
-            loadPhotos();
-            
-            // Show the photo stage immediately, before asynchronous data arrives.
-            buildCarousel();
-        }
-
-        // Start when DOM is ready
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', init);
-        } else {
-            init();
-        }
-
-        // Handle visibility change
-        document.addEventListener('visibilitychange', function() {
-            if (!document.hidden) {
-                updateClock();
-                fetchWeather();
-                fetchPiStatus();
-                fetchPS5Status();
-            }
-        });
+// Dashboard configuration client; ES5 for iOS 12.
+var API_BASE = window.location.origin;
+var REFRESH_INTERVALS = {clock:1000, weather:30000, piStatus:30000, ps5Status:30000, photos:10000, carousel:10000};
+var defaults = {language:'fa', theme:'auto', weather:{units:'metric'}, display:{show_aqi:true, show_sun_position:true, show_detailed_weather:true, photo_interval:10, update_interval:30}, raspberry_pi:{enabled:true, monitor_cpu:true, monitor_memory:true, monitor_temperature:true}, ps5:{enabled:true, use_psnawp:true}};
+var settings = defaults, currentLang = 'fa', chosenLang = null, chosenTheme = null;
+var lastWeather = null, lastPi = null, lastPS5 = null, weatherFailed = false, piFailed = false, photosState = 'loading';
+var photosList = [], currentPhotoIndex = 0, photoTimer = null, photoPaused = false;
+var carouselSlides = [], currentSlideIndex = 0, carouselTimer = null, ps5IsPlaying = false;
+var pollTimer = null, currentVersion = null, versionCheckInterval = 60000;
+var translations = {
+ fa:{title:'iPad Dashboard',loading:'در حال بارگذاری...',error:'خطا در دریافت اطلاعات',noPhotos:'هیچ عکسی یافت نشد',aqiUnavailable:'کیفیت هوا در دسترس نیست',feelsLike:'احساس دما',humidity:'رطوبت',wind:'باد',pressure:'فشار',uv:'شاخص UV',ip:'آی‌پی سرور',uptime:'زمان فعالیت',disk:'دیسک',temp:'دما',offline:'Raspberry Pi آفلاین است',unknown:'نامشخص',online:'آنلاین',offlineStatus:'آفلاین',playing:'در حال بازی',status:'وضعیت',game:'بازی فعلی',last:'آخرین فعالیت',language:'تغییر زبان',theme:'تغییر پوسته',previous:'عکس قبلی',next:'عکس بعدی',pause:'توقف نمایش',play:'ادامه نمایش',photo:'عکس',good:'خوب',moderate:'متوسط',sensitive:'ناسالم برای گروه‌های حساس',unhealthy:'ناسالم',veryUnhealthy:'بسیار ناسالم',hazardous:'خطرناک'},
+ en:{title:'iPad Dashboard',loading:'Loading...',error:'Error loading data',noPhotos:'No photos available',aqiUnavailable:'Air quality unavailable',feelsLike:'Feels like',humidity:'Humidity',wind:'Wind',pressure:'Pressure',uv:'UV Index',ip:'Server IP',uptime:'Uptime',disk:'Disk',temp:'Temperature',offline:'Raspberry Pi is offline',unknown:'Unknown',online:'Online',offlineStatus:'Offline',playing:'Playing',status:'Status',game:'Current game',last:'Last activity',language:'Toggle language',theme:'Toggle theme',previous:'Previous photo',next:'Next photo',pause:'Pause slideshow',play:'Resume slideshow',photo:'Photo',good:'Good',moderate:'Moderate',sensitive:'Unhealthy for sensitive groups',unhealthy:'Unhealthy',veryUnhealthy:'Very unhealthy',hazardous:'Hazardous'}
+};
+function t(k) { return translations[currentLang][k] || k; }
+function esc(value) { return String(value === null || value === undefined ? '—' : value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+function storageGet(k) { try { return window.localStorage.getItem(k); } catch(e) { return null; } }
+function storageSet(k,v) { try { window.localStorage.setItem(k,v); } catch(e) {} }
+function choice(v, list, fallback) { return list.indexOf(v) >= 0 ? v : fallback; }
+function bool(v, fallback) { return typeof v === 'boolean' ? v : fallback; }
+function seconds(v, fallback) { return typeof v === 'number' && isFinite(v) && v > 0 && v <= 2147483 ? v : fallback; }
+function normalized(c) {
+ c = c && typeof c === 'object' ? c : {};
+ var d = c.display || {}, r = c.raspberry_pi || {}, p = c.ps5 || {}, w = c.weather || {};
+ return {language:choice(c.language,['fa','en'],'fa'),theme:choice(c.theme,['auto','dark','light'],'auto'),weather:{units:choice(w.units,['metric','imperial'],'metric')},display:{show_aqi:bool(d.show_aqi,true),show_sun_position:bool(d.show_sun_position,true),show_detailed_weather:bool(d.show_detailed_weather,true),photo_interval:seconds(d.photo_interval,10),update_interval:seconds(d.update_interval,30)},raspberry_pi:{enabled:bool(r.enabled,true),monitor_cpu:bool(r.monitor_cpu,true),monitor_memory:bool(r.monitor_memory,true),monitor_temperature:bool(r.monitor_temperature,true)},ps5:{enabled:bool(p.enabled,true),use_psnawp:bool(p.use_psnawp,true)}};
+}
+function effectiveTheme() { var v = chosenTheme || settings.theme; return v === 'auto' ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : v; }
+function initTheme() { var v = effectiveTheme(); document.documentElement.setAttribute('data-theme',v); document.getElementById('themeIcon').textContent = v === 'dark' ? '🌙' : '☀️'; }
+function toggleTheme() { chosenTheme = effectiveTheme() === 'dark' ? 'light' : 'dark'; storageSet('theme',chosenTheme); initTheme(); }
+function applyLanguage() {
+ document.documentElement.setAttribute('lang',currentLang); document.documentElement.setAttribute('dir',currentLang === 'fa' ? 'rtl' : 'ltr');
+ document.getElementById('langIcon').textContent = currentLang === 'fa' ? 'EN' : 'FA';
+ document.getElementById('langToggle').setAttribute('aria-label',t('language')); document.getElementById('themeToggle').setAttribute('aria-label',t('theme'));
+ document.querySelector('.logo').textContent = t('title'); updateDate(new Date());
+ if (lastWeather) renderWeatherWidgets(lastWeather); else if (weatherFailed) renderWeatherError(); else ['tempWidget','aqiWidget','sunWidget','statsWidget'].forEach(function(id){document.getElementById(id).innerHTML='<div class="loading">'+esc(t('loading'))+'</div>';});
+ if (lastPi) renderPiStatus(lastPi); else document.getElementById('piContent').innerHTML = '<div class="'+(piFailed?'error':'loading')+'">'+esc(t(piFailed?'error':'loading'))+'</div>';
+ if (lastPS5) renderPS5Status(lastPS5); else document.getElementById('ps5Content').textContent = t('loading');
+ if (photosState === 'empty' || photosState === 'error' || photosState === 'loading') renderPhotoState();
+ var buttons = document.querySelectorAll('.photo-btn'); if(buttons.length === 3) { buttons[0].setAttribute('aria-label',t('previous')); buttons[1].setAttribute('aria-label',t(photoPaused ? 'play':'pause')); buttons[2].setAttribute('aria-label',t('next')); }
+}
+function toggleLanguage() { chosenLang = currentLang === 'fa' ? 'en':'fa'; storageSet('dashboard-lang',chosenLang); currentLang = chosenLang; applyLanguage(); }
+function setVisible(id,on) { document.getElementById(id).style.display = on ? '' : 'none'; }
+function applyConfig(c) {
+ var old = settings; settings = normalized(c);
+ if (lastWeather && old.weather.units !== settings.weather.units) lastWeather = null;
+ currentLang = chosenLang || settings.language; initTheme();
+ setVisible('aqiWidget',settings.display.show_aqi); setVisible('sunWidget',settings.display.show_sun_position); setVisible('statsWidget',settings.display.show_detailed_weather); setVisible('piSlide',settings.raspberry_pi.enabled);
+ document.querySelector('.bottom-row').style.display = (settings.raspberry_pi.enabled || settings.display.show_sun_position) ? '' : 'none';
+ document.getElementById('piSlide').style.marginRight = settings.raspberry_pi.enabled && settings.display.show_sun_position ? '12px' : '0';
+ REFRESH_INTERVALS.weather = REFRESH_INTERVALS.piStatus = REFRESH_INTERVALS.ps5Status = settings.display.update_interval * 1000; REFRESH_INTERVALS.photos = settings.display.photo_interval * 1000;
+ if (old.display.photo_interval !== settings.display.photo_interval && photoTimer) startPhotoSlideshow();
+ if (!settings.ps5.enabled) { lastPS5 = null; ps5IsPlaying = false; buildCarousel(); }
+ applyLanguage();
+}
+function request(path, ok, fail) { fetch(API_BASE + path, {cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('request failed'); return r.json(); }).then(ok).catch(fail || function(){}); }
+function refreshConfig(done) { request('/api/config',function(c){ applyConfig(c); if(done) done(); },function(){ if(done) done(); }); }
+function padStart(s,n,p) { s=String(s); while(s.length<n) s=String(p)+s; return s; }
+function gregorianToJalali(gy,gm,gd) {
+ var g=[0,31,59,90,120,151,181,212,243,273,304,334], jy=(gy<=1600)?0:979; gy-=(gy<=1600)?621:1600; var gy2=(gm>2)?gy+1:gy;
+ var days=365*gy+Math.floor((gy2+3)/4)-Math.floor((gy2+99)/100)+Math.floor((gy2+399)/400)-80+gd+g[gm-1]; jy+=33*Math.floor(days/12053); days%=12053; jy+=4*Math.floor(days/1461); days%=1461; if(days>365){jy+=Math.floor((days-1)/365);days=(days-1)%365;} return {jy:jy,jm:days<186?1+Math.floor(days/31):7+Math.floor((days-186)/30),jd:1+(days<186?days%31:(days-186)%30)};
+}
+function initClockMarks(){ var h=''; for(var i=0;i<60;i++) h+='<div class="clock-mark'+(i%5===0?' hour-mark':'')+'" style="transform: rotate('+(i*6)+'deg)"></div>'; document.getElementById('clockMarks').innerHTML=h; }
+function updateClock(){var n=new Date(), h=n.getHours(),m=n.getMinutes(),s=n.getSeconds(); document.getElementById('hourHand').style.transform='rotate('+((h%12)*30+m*0.5)+'deg)'; document.getElementById('minuteHand').style.transform='rotate('+(m*6)+'deg)'; document.getElementById('secondHand').style.transform='rotate('+(s*6)+'deg)'; document.getElementById('digitalTime').textContent=padStart(h,2,'0')+':'+padStart(m,2,'0')+':'+padStart(s,2,'0'); if(s===0) updateDate(n); }
+function updateDate(n){if(currentLang==='fa'){var j=gregorianToJalali(n.getFullYear(),n.getMonth()+1,n.getDate()),months=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];document.getElementById('clockDate').textContent=j.jd+' '+months[j.jm-1]+' '+j.jy;} else {document.getElementById('clockDate').textContent=['January','February','March','April','May','June','July','August','September','October','November','December'][n.getMonth()]+' '+n.getDate()+', '+n.getFullYear();}}
+function num(v, decimals) {return typeof v === 'number' && isFinite(v) ? (decimals === undefined ? String(Math.round(v)) : v.toFixed(decimals)) : '—';}
+function condition(c){var en={0:'Clear sky',1:'Mainly clear',2:'Partly cloudy',3:'Cloudy',45:'Fog',48:'Freezing fog',51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',61:'Light rain',63:'Rain',65:'Heavy rain',71:'Light snow',73:'Snow',75:'Heavy snow',80:'Rain showers',81:'Rain showers',82:'Heavy showers',95:'Thunderstorm',96:'Thunderstorm with hail',99:'Severe thunderstorm with hail'}; return currentLang==='en' ? (en[c.weather_code] || t('unknown')) : (c.description || t('unknown'));}
+function calculateSunPosition(r,s){ var now=Date.now(), a=new Date(r).getTime(),b=new Date(s).getTime(); return isFinite(a)&&isFinite(b)&&b>a?Math.max(0,Math.min(100,(now-a)/(b-a)*100)):0; }
+function formatTime(v){var d=new Date(v);return isNaN(d.getTime())?'—':padStart(d.getHours(),2,'0')+':'+padStart(d.getMinutes(),2,'0');}
+function renderWeatherError(){['tempWidget','aqiWidget','sunWidget','statsWidget'].forEach(function(id){document.getElementById(id).innerHTML='<div class="error">'+esc(t('error'))+'</div>';});}
+function renderWeatherWidgets(data){
+ var c=data.current||{}, a=data.air_quality||{}, s=data.sun||{}, loc=data.location||{}, units=settings.weather.units, degree=units==='imperial'?'°F':'°C', wind=units==='imperial'?'mph':'km/h';
+ document.getElementById('tempWidget').innerHTML='<div class="temp-widget-icon">'+esc(c.icon||'')+'</div><div class="temp-widget-value">'+num(c.temperature)+degree+'</div><div class="temp-widget-desc">'+esc(condition(c))+'</div><div class="temp-widget-location">📍 '+esc(loc.city)+'</div>';
+ var aq=typeof a.aqi==='number'&&isFinite(a.aqi), level=aq?(a.aqi<=50?'good':a.aqi<=100?'moderate':a.aqi<=150?'sensitive':a.aqi<=200?'unhealthy':a.aqi<=300?'veryUnhealthy':'hazardous'):'unknown', color=aq?(a.aqi<=50?'#00e400':a.aqi<=100?'#ffff00':a.aqi<=150?'#ff7e00':a.aqi<=200?'#ff0000':a.aqi<=300?'#8f3f97':'#7e0023'):'#999';
+ document.getElementById('aqiWidget').innerHTML=aq?'<div class="aqi-widget-badge" style="background-color:'+color+';color:#000">'+num(a.aqi)+'</div><div class="aqi-widget-label">'+esc(t(level))+'</div><div class="aqi-widget-details"><div class="aqi-detail-item"><div class="aqi-detail-label">PM2.5</div><div class="aqi-detail-value">'+num(a.pm25,1)+'</div></div><div class="aqi-detail-item"><div class="aqi-detail-label">PM10</div><div class="aqi-detail-value">'+num(a.pm10,1)+'</div></div></div>':'<div class="aqi-widget-label">'+esc(t('aqiUnavailable'))+'</div>';
+ var pos=calculateSunPosition(s.sunrise,s.sunset), indicator=s.sunrise&&s.sunset?'<div class="sun-mini-indicator" style="left:calc(10% + '+(pos*0.8)+'%);bottom:'+(Math.sin(pos*Math.PI/100)*64-10)+'px">☀️</div>':'';
+ document.getElementById('sunWidget').innerHTML='<div class="sun-mini-arc"><div class="sun-mini-arc-bg"></div>'+indicator+'</div><div class="sun-widget-times"><span>🌅 '+formatTime(s.sunrise)+'</span><span>🌇 '+formatTime(s.sunset)+'</span></div><div class="sun-widget-uv">'+esc(t('uv'))+': '+num(s.uv_index,1)+'</div>';
+ function tile(v,label){return '<div class="stats-grid-item"><div class="stats-item-value">'+esc(v)+'</div><div class="stats-item-label">'+esc(label)+'</div></div>';}
+ document.getElementById('statsWidget').innerHTML='<div class="stats-grid">'+tile(num(c.feels_like)+degree,t('feelsLike'))+tile(num(c.humidity)+'%',t('humidity'))+tile(num(c.wind_speed,1),t('wind')+' ('+wind+')')+tile(num(c.pressure),t('pressure')+' (hPa)')+'</div>';
+}
+function fetchWeather(){request('/api/weather',function(d){if(d.status!=='success'||!d.current){lastWeather=null;weatherFailed=true;renderWeatherError();return;} lastWeather=d;weatherFailed=false;renderWeatherWidgets(d);},function(){lastWeather=null;weatherFailed=true;renderWeatherError();});}
+function metric(label,icon,value,temp){var v=parseFloat(value); if(!isFinite(v)) return ''; var col=v>(temp?70:80)?'#ff5757':v>60?'#fbbf24':'#00d26a', width=Math.max(0,Math.min(100,temp?v/85*100:v)); return '<div class="pi-metric-card" data-metric="'+esc(label)+'"><div class="pi-metric-header"><span class="pi-metric-icon">'+icon+'</span><span class="pi-metric-label">'+esc(label)+'</span><span class="pi-metric-value" style="color:'+col+'">'+esc(value)+'</span></div><div class="pi-progress-bar"><div class="pi-progress-fill" style="width:'+width+'%;background:'+col+'"></div></div></div>';}
+function renderPiStatus(d){
+ if(!settings.raspberry_pi.enabled) return;
+ var existingIP = document.getElementById('serverIP'); var cachedIP = existingIP ? existingIP.textContent : '—';
+ var html='<div class="pi-status-grid">'; if(d.status==='online'){
+ html+='<div class="pi-info-card"><div class="pi-card-icon">🌐</div><div class="pi-card-content"><div class="pi-card-label">'+esc(t('ip'))+'</div><div class="pi-card-value" id="serverIP">—</div></div></div>';
+ if(d.uptime) html+='<div class="pi-info-card"><div class="pi-card-icon">⏱️</div><div class="pi-card-content"><div class="pi-card-label">'+esc(t('uptime'))+'</div><div class="pi-card-value">'+esc(d.uptime)+'</div></div></div>';
+ if(settings.raspberry_pi.monitor_cpu) html+=metric('CPU','⚡',d.cpu_usage===undefined?d.cpu:d.cpu_usage,false);
+ if(settings.raspberry_pi.monitor_memory) html+=metric('RAM','💾',d.memory_usage===undefined?d.memory:d.memory_usage,false);
+ if(d.disk_usage!==undefined||d.disk!==undefined) html+=metric(t('disk'),'💿',d.disk_usage===undefined?d.disk:d.disk_usage,false);
+ if(settings.raspberry_pi.monitor_temperature) html+=metric(t('temp'),'🌡️',d.temperature,true);
+ } else html+='<div class="pi-offline"><div class="pi-offline-icon">🔴</div><div class="pi-offline-text">'+esc(d.status==='offline'?t('offline'):t('unknown'))+'</div></div>';
+ document.getElementById('piContent').innerHTML=html+'</div>';
+ if(d.status==='online') document.getElementById('serverIP').textContent=cachedIP;
+}
+function fetchPiStatus(){if(!settings.raspberry_pi.enabled)return;request('/api/pi-status',function(d){if(!settings.raspberry_pi.enabled)return;lastPi=d;piFailed=false;renderPiStatus(d);if(d.status==='online')request('/api/server-ip',function(ip){var el=document.getElementById('serverIP');if(el&&ip.ip)el.textContent=ip.ip;});},function(){if(!settings.raspberry_pi.enabled)return;lastPi=null;piFailed=true;document.getElementById('piContent').innerHTML='<div class="error">'+esc(t('error'))+'</div>';});}
+function fetchPS5Status(){if(!settings.ps5.enabled)return;request('/api/ps5-status',function(d){if(!settings.ps5.enabled)return;var oldStatus=lastPS5&&lastPS5.status;lastPS5=d;ps5IsPlaying=d.status==='playing';renderPS5Status(d);if(oldStatus!==d.status)buildCarousel();},function(){var previous=lastPS5;lastPS5=null;ps5IsPlaying=false;if(previous)buildCarousel();});}
+function renderPS5Status(d){var status=d.status, value=status==='playing'?t('playing'):status==='online'?t('online'):status==='offline'?t('offlineStatus'):t('unknown'); var html='<div class="status-info"><div class="status-row"><span class="status-label">'+esc(t('status'))+'</span><span class="status-value">'+esc(value)+'</span></div>'; if(status==='playing'&&d.game)html+='<div class="status-row"><span class="status-label">'+esc(t('game'))+'</span><span class="status-value">'+esc(d.game)+'</span></div>'; if(d.last_online)html+='<div class="status-row"><span class="status-label">'+esc(t('last'))+'</span><span class="status-value">'+esc(d.last_online)+'</span></div>';document.getElementById('ps5Content').innerHTML=html+'</div>';}
+function renderPhotoState(){document.getElementById('photoContainer').innerHTML='<div class="'+(photosState==='error'?'error':'loading')+'">'+esc(t(photosState==='empty'?'noPhotos':photosState==='error'?'error':'loading'))+'</div>';}
+function validPhoto(p){return typeof p==='string' && p.length>0 && !/[\x00-\x1f]/.test(p) && p.indexOf('..')<0 && p.indexOf('://')<0 && p.indexOf('//')!==0 && (p.charAt(0)!=='/' || p.indexOf('/photos/')===0);}
+function loadPhotos(){request('/api/photos',function(d){var list=Array.isArray(d.photos)?d.photos.filter(validPhoto):[];if(!list.length){stopPhotoSlideshow(); photosList=[];photosState='empty';renderPhotoState();return;} if(photosState==='ready'&&JSON.stringify(list)===JSON.stringify(photosList))return; photosList=list;currentPhotoIndex=0; photosState='ready';initPhotoSlideshow();},function(){stopPhotoSlideshow();photosList=[];photosState='error';renderPhotoState();});}
+function initPhotoSlideshow(){var container=document.getElementById('photoContainer'), html='',i;stopPhotoSlideshow();for(i=0;i<photosList.length;i++){var src=photosList[i].charAt(0)==='/'?photosList[i]:'/photos/'+photosList[i]; html+='<div class="photo-slide'+(i===0?' active':'')+'"><img src="'+esc(src)+'" alt="'+esc(t('photo')+' '+(i+1))+'"></div>';}
+ html+='<div class="photo-counter" id="photoCounter">1/'+photosList.length+'</div><div class="photo-controls"><button class="photo-btn" onclick="previousPhoto()" aria-label="'+esc(t('previous'))+'">◀</button><button class="photo-btn" onclick="togglePhotoSlideshow()" id="photoPlayBtn" aria-label="'+esc(t(photoPaused?'play':'pause'))+'">'+(photoPaused?'▶':'⏸')+'</button><button class="photo-btn" onclick="nextPhotoManual()" aria-label="'+esc(t('next'))+'">▶</button></div>'; if(photosList.length<=10){html+='<div class="photo-dots">';for(i=0;i<photosList.length;i++)html+='<div class="photo-dot'+(i===0?' active':'')+'" onclick="goToPhoto('+i+')"></div>';html+='</div>';} container.innerHTML=html;if(photosList.length>1&&!photoPaused)startPhotoSlideshow();}
+function showPhotoSlide(i){var slides=document.querySelectorAll('.photo-slide'),dots=document.querySelectorAll('.photo-dot');for(var j=0;j<slides.length;j++){slides[j].classList.remove('active');if(dots[j])dots[j].classList.remove('active');}if(slides[i]){slides[i].classList.add('active');if(dots[i])dots[i].classList.add('active');currentPhotoIndex=i;document.getElementById('photoCounter').textContent=(i+1)+'/'+photosList.length;}}
+function nextPhoto(){if(photosList.length)showPhotoSlide((currentPhotoIndex+1)%photosList.length);} function nextPhotoManual(){nextPhoto();} function previousPhoto(){if(photosList.length)showPhotoSlide((currentPhotoIndex-1+photosList.length)%photosList.length);} function goToPhoto(i){showPhotoSlide(i);}
+function stopPhotoSlideshow(){if(photoTimer!==null)clearInterval(photoTimer);photoTimer=null;} function startPhotoSlideshow(){stopPhotoSlideshow();if(!photoPaused&&photosList.length>1)photoTimer=setInterval(nextPhoto,REFRESH_INTERVALS.photos);}
+function togglePhotoSlideshow(){photoPaused=!photoPaused; if(photoPaused)stopPhotoSlideshow();else startPhotoSlideshow(); var b=document.getElementById('photoPlayBtn');if(b){b.textContent=photoPaused?'▶':'⏸';b.setAttribute('aria-label',t(photoPaused?'play':'pause'));}}
+function buildCarousel(){if(carouselTimer!==null)clearInterval(carouselTimer);carouselTimer=null;var playing=ps5IsPlaying&&settings.ps5.enabled, online=settings.ps5.enabled&&lastPS5&&lastPS5.status==='online';carouselSlides=playing?['ps5Slide']:online?['photosSlide','ps5Slide']:['photosSlide'];currentSlideIndex=0;document.getElementById('ps5Slide').style.display=(playing||online)?'block':'none';document.getElementById('photosSlide').style.display=playing?'none':'block';showSlide(0);if(carouselSlides.length>1)carouselTimer=setInterval(nextSlide,REFRESH_INTERVALS.carousel);}
+function showSlide(i){var all=document.querySelectorAll('.carousel-slide');for(var j=0;j<all.length;j++)all[j].classList.remove('active');if(carouselSlides[i])document.getElementById(carouselSlides[i]).classList.add('active');} function nextSlide(){if(carouselSlides.length){currentSlideIndex=(currentSlideIndex+1)%carouselSlides.length;showSlide(currentSlideIndex);}}
+function fetchAndApplyVersion(){request('/api/version',function(d){if(currentVersion===null){currentVersion=d.version;var v='iPad Dashboard v'+d.version;document.title=v;translations.fa.title=v;translations.en.title=v;document.querySelector('.logo').textContent=v;}else if(currentVersion!==d.version){window.location.reload(true);}});} function checkVersion(){fetchAndApplyVersion();}
+function poll(){refreshConfig(function(){fetchWeather();fetchPiStatus();fetchPS5Status();loadPhotos();schedulePoll();});} function schedulePoll(){if(pollTimer!==null)clearTimeout(pollTimer);pollTimer=setTimeout(poll,settings.display.update_interval*1000);}
+function init(){chosenLang=choice(storageGet('dashboard-lang'),['fa','en'],null);chosenTheme=choice(storageGet('theme'),['light','dark','auto'],null);document.getElementById('themeToggle').addEventListener('click',toggleTheme);document.getElementById('langToggle').addEventListener('click',toggleLanguage);initClockMarks();updateClock();setInterval(updateClock,1000);checkVersion();setInterval(checkVersion,versionCheckInterval);buildCarousel();applyConfig(defaults);poll();}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+document.addEventListener('visibilitychange',function(){if(!document.hidden)updateClock();});
     </script>
 </body>
 </html>
