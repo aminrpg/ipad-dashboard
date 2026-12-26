@@ -27,14 +27,21 @@ class ScriptsSafetyTests(unittest.TestCase):
         install.mkdir()
         marker = install / 'personal-data'
         marker.write_text('preserve me')
-        bin_dir = base / 'bin'
-        bin_dir.mkdir()
-        stub(bin_dir, 'wget', 'exit 99')
-        result = subprocess.run(['bash', str(ROOT / 'scripts/setup.sh')], input='y\n', text=True,
-                                capture_output=True, env={**os.environ, 'HOME': str(home), 'PATH': str(bin_dir) + ':' + os.environ['PATH']})
+        (install / 'src/photos').mkdir(parents=True)
+        photo = install / 'src/photos/private.jpg'
+        photo.write_bytes(b'photo')
+        config = install / 'config.json'
+        config.write_bytes(b'config')
+        result = subprocess.run(['bash', str(ROOT / 'scripts/setup.sh'), '--version', 'v2.2.1',
+                                 '--release-api', 'http://127.0.0.1:1/latest'], input='y\n', text=True,
+                                capture_output=True, env={**os.environ, 'HOME': str(home), 'TMPDIR': str(base)}, timeout=30)
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('Installation path already exists', result.stderr)
         self.assertTrue(marker.exists(), result.stdout + result.stderr)
         self.assertEqual(marker.read_text(), 'preserve me')
+        self.assertEqual(photo.read_bytes(), b'photo')
+        self.assertEqual(config.read_bytes(), b'config')
+        self.assertFalse(list(base.glob('ipad-dashboard-setup-*')), 'refusal must precede staging and download')
 
 if __name__ == '__main__':
     unittest.main()
