@@ -89,13 +89,16 @@ def main():
         page.wait_for_function("document.querySelector('.photo-slide.active img').complete && document.querySelector('.photo-slide.active img').naturalWidth > 0")
         assert '/photos/one.svg' in page.locator('.photo-slide.active img').get_attribute('src')
         assert page.evaluate('Array.from(document.querySelectorAll("#statsWidget .stats-grid-item, #piSlide .pi-info-card, #piSlide .pi-metric-card")).every(e => {let r=e.getBoundingClientRect(), p=e.closest("#statsWidget, #piSlide").getBoundingClientRect(); return r.left>=p.left-1 && r.right<=p.right+1 && r.top>=p.top-1 && r.bottom<=p.bottom+1;})')
-        page.screenshot(path=str(OUT / 'landscape-dark.png'))
+        initial_theme = page.locator('html').get_attribute('data-theme')
+        assert initial_theme in ('dark', 'light')
+        page.screenshot(path=str(OUT / ('landscape-' + initial_theme + '.png')))
         before = page.locator('#digitalTime').inner_text(); page.wait_for_timeout(1200)
         assert before != page.locator('#digitalTime').inner_text()
-        page.locator('#themeToggle').click(); assert page.locator('html').get_attribute('data-theme') == 'light'
-        page.screenshot(path=str(OUT / 'landscape-light.png'))
-        page.reload(); page.wait_for_selector('.photo-slide.active img'); assert page.locator('html').get_attribute('data-theme') == 'light'
-        page.locator('#themeToggle').click()
+        toggled_theme = 'light' if initial_theme == 'dark' else 'dark'
+        page.locator('#themeToggle').click(); assert page.locator('html').get_attribute('data-theme') == toggled_theme
+        page.screenshot(path=str(OUT / ('landscape-' + toggled_theme + '.png')))
+        page.reload(); page.wait_for_selector('.photo-slide.active img'); assert page.locator('html').get_attribute('data-theme') == toggled_theme
+        page.locator('#themeToggle').click(); assert page.locator('html').get_attribute('data-theme') == initial_theme
         page.locator('#photoPlayBtn').click(); assert page.locator('#photoPlayBtn').inner_text() == '▶'
         page.locator('.photo-controls button').last.click(); assert page.locator('#photoCounter').inner_text() == '2/2'
         state['ps5'] = {'status':'playing','game':'Fixture Game'}
