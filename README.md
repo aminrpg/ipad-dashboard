@@ -2,7 +2,7 @@
 
 A Persian-language home dashboard intended for an iPad Mini 2 (1024×768 landscape, iOS 12.5.8). A narrow left column holds the analog clock, temperature, AQI and a 2×2 weather grid. The large titleless photo slideshow sits above persistent Raspberry Pi and sun cards. Dark and light themes are available.
 
-**Release status:** This checkout's frontend, default backend and `config.json` identify as 2.2.1. It is local, unpublished source, not evidence of a published 2.2.1 release or updated release asset. The locally recorded `origin/main` predates the v2.2 source commit and the newest local version tag is `v2.1.0`; no remote release state was checked. Older archives and historical documents can describe different layouts and installation paths.
+**Release status:** This checkout's frontend, default backend and `config.json` identify as 2.2.1. It is local source, not evidence of a published 2.2.1 release or updated release asset; no remote release state was checked. Older archives and historical documents can describe different layouts and installation paths.
 
 ## Requirements
 
@@ -14,47 +14,23 @@ A Persian-language home dashboard intended for an iPad Mini 2 (1024×768 landsca
 
 ## Installation
 
-### Option 1: Fresh Installation (Recommended)
+### Fresh installation
 
-Download and extract the latest release:
-
-```bash
-# Download the latest release
-wget https://github.com/aminrpg/ipad-dashboard/releases/latest/download/ipad-dashboard.tar.gz
-
-# Verify checksum (optional but recommended)
-wget https://github.com/aminrpg/ipad-dashboard/releases/latest/download/ipad-dashboard.tar.gz.sha256
-sha256sum -c ipad-dashboard.tar.gz.sha256
-
-# Extract to home directory
-tar xzf ipad-dashboard.tar.gz -C ~/
-cd ~/ipad-dashboard
-```
-
-### Option 2: Clone from Source
+Obtain and independently verify this checkout's `scripts/setup.sh` first; do not run an unverified downloaded script. Once a compatible release is actually published, run the verified script from outside the destination:
 
 ```bash
-git clone https://github.com/aminrpg/ipad-dashboard.git
-cd ipad-dashboard
+bash /path/to/verified-source/scripts/setup.sh --version v2.2.1
 ```
 
-### Option 3: Update Existing Installation
+It queries GitHub `releases/latest` once and refuses a different tag. To select a particular published release rather than latest, add `--release-api https://api.github.com/repos/aminrpg/ipad-dashboard/releases/tags/v2.2.1`. It checks the archive SHA-256 asset, in-archive manifest, file names, entry types and version before creating `~/ipad-dashboard`; it refuses any existing destination. Supply `--install-dir /path/to/new-directory` for another location (the parent must exist). It retains its download directory, and retains a partial install on write failure. It does not install dependencies or start a service. The archive excludes photos and configuration.
 
-If you have an older version installed, use the new safe updater:
+The checksum asset and manifest come from the same release as the archive: they detect corruption and inconsistency, but **do not independently authenticate** it. HTTPS protects transport, not against a compromised release source; independently verify the source and artifact before trusting or executing them.
 
-```bash
-# Download the new updater separately
-wget https://raw.githubusercontent.com/aminrpg/ipad-dashboard/main/update.sh -O /tmp/update-new.sh
-chmod +x /tmp/update-new.sh
+To work from source instead, clone into a new directory: `git clone https://github.com/aminrpg/ipad-dashboard.git /path/to/new-source`.
 
-# Back up your installation first!
-cp -r ~/ipad-dashboard ~/ipad-dashboard.backup
+### Update an existing installation
 
-# Run the updater (interactive approval required)
-bash /tmp/update-new.sh --install-dir ~/ipad-dashboard
-```
-
-**⚠️ Warning:** Never run an old installation's `update.sh` — it uses `rsync --delete` and can remove your photos and configs. See [Updating and release safety](#updating-and-release-safety) for details.
+Do not extract over an installation or run its legacy updater. See [Updating and release safety](#updating-and-release-safety) for the verified-archive bootstrap, backup and interactive migration steps.
 
 ## Running the Dashboard
 
@@ -73,10 +49,11 @@ To stop the server: press **Ctrl+C**
 
 ### Add Photos
 
-Copy your photos to the `src/photos/` directory:
+The release archive does not include `src/photos/`. For a fresh release install, create it only if it does not already exist; the backend also creates it on the first `/api/photos` request. Copy photos with non-clobbering commands, and review name collisions:
 
 ```bash
-cp /path/to/your/photos/*.jpg ~/ipad-dashboard/src/photos/
+mkdir -p ~/ipad-dashboard/src/photos
+cp -n /path/to/your/photos/*.jpg ~/ipad-dashboard/src/photos/
 ```
 
 Supported formats: JPG, JPEG, PNG, GIF
@@ -121,13 +98,19 @@ sudo systemctl restart ipad-dashboard.service
 
 ## Updating and release safety
 
-**Never run an old installation's legacy `update.sh`:** the old script uses `rsync --delete` and can remove user files. The new updater intentionally leaves any unmanaged `update.sh` untouched and untracked, even after a successful migration. To bootstrap an old installation, use a separate copy of the **new** `update.sh` from a source you have independently verified; keep it outside the installation and do not replace or execute the old script. Back up and independently verify the entire installation first, including photos, configs, local changes and the old updater. Once an approved compatible release exists, in a real interactive terminal run:
+Some older updaters use `rsync --delete` and can remove user files; even the manifest-based v2.2.0 updater rejects the expanded v2.2.1 archive. **Do not run an old updater for this migration.** The new updater intentionally leaves an unmanaged old `update.sh` untouched and untracked. First make and independently verify a separate complete backup of the installation, including photos, configs, local changes and the old updater. Keep the verified setup script outside the installation. Once the intended compatible release exists, prepare a separate updater from that release in a retained staging directory:
 
 ```bash
-bash /path/to/verified-new/update.sh --install-dir /path/to/existing-installation
+bash /path/to/verified-source/scripts/setup.sh --version v2.2.1 --prepare-updater
 ```
 
-The default `--release-api` is GitHub's `releases/latest`; it may point to an older or incompatible release. The new updater expects exactly one `ipad-dashboard.tar.gz` asset with the expected `ipad-dashboard/` layout and `release-manifest.json`; legacy assets lacking the manifest are rejected. The tag in release metadata and manifest must match. **This source is not a published release:** no local `v2.2.1` tag exists and no GitHub release was checked. Do not publish a tag or release without explicit approval: pushing a `v*` tag triggers `.github/workflows/release.yml`, which builds, creates a draft, uploads assets and publishes it automatically.
+Read the printed `Prepared separate updater:` path. Independently verify the release source and artifact before executing it; the checksums are not a signature. Then in a real interactive terminal, using that printed path (not the old installed updater):
+
+```bash
+bash /path/printed/by/setup/update.sh --install-dir /path/to/existing-installation --release-api https://api.github.com/repos/aminrpg/ipad-dashboard/releases/tags/v2.2.1
+```
+
+The default `--release-api` is GitHub's `releases/latest`; it may point to an older or incompatible release. The new updater expects exactly one `ipad-dashboard.tar.gz` asset with the expected `ipad-dashboard/` layout and `release-manifest.json`; legacy assets lacking the manifest are rejected. The tag in release metadata and manifest must match. The updater downloads the release again when run; independently verify the fetched artifact as well. **This source is not evidence of a published release:** no GitHub release was checked. Pushing to `main` runs the publishing workflow; do not push or publish without explicit approval.
 
 For differing unmanaged application code under `src/` and `scripts/`, the updater lists the exact paths and requires interactive stdin **and** stdout plus the exact confirmation `MIGRATE`; these files are backed up then overwritten. Review the list before deciding. If that prompt is required, `--yes` does **not** bypass it and non-interactive execution fails. `--yes` skips only the ordinary `Install ...? [y/N]` prompt; without it, type `y` at that second prompt. Root unmanaged README and requirements are preserved when they differ, as is the unmanaged old updater. Photos, configuration, unknown and stale files are not removed. Matching existing files can become managed without migration approval. The state file `.ipad-dashboard-update-state.json` records version and managed hashes; a managed file that differs from both its recorded and incoming hashes causes a conflict and abort, rather than being silently overwritten. The updater checks metadata/manifest version equality but does **not** compare versions to prevent downgrades: inspect the offered tag before approving.
 
@@ -160,7 +143,7 @@ The builder requires the tag to match frontend and backend versions, rejects sym
 - `./scripts/start.sh` runs in the foreground with a project marker. `./scripts/stop.sh` signals only same-user marked processes started by that project, using Linux `/proc` and pidfd support; it fails closed if pidfd APIs are unavailable. It does not manage the systemd service. Ctrl+C is simplest for a foreground server.
 - `sudo ./scripts/install_service.sh` requires an existing `src/backend.py`, refuses an existing unit or symlink, creates `/etc/systemd/system/ipad-dashboard.service`, reloads systemd, enables and starts it. It runs `/usr/bin/python3` as `SUDO_USER` (or `USER`/root), with the project's `src/` as working directory. Review side effects and the selected user first. Status/logs: `sudo systemctl status ipad-dashboard.service` and `sudo journalctl -u ipad-dashboard.service -f`.
 - `sudo ./scripts/uninstall_service.sh --disable` is opt-in: it writes a systemd drop-in that blocks future starts, reloads systemd and stops the service; unit, links and data remain. It refuses an existing drop-in and may leave it in place if reload/stop fails. Restoration requires manual review; do not delete anything automatically.
-- `./scripts/setup.sh` downloads GitHub's current `latest`, retains the archive, refuses an existing `~/ipad-dashboard`, then extracts there; it does not validate the release manifest or normalize the archive's wrapper. Its printed 2.1.0 label and paths may not match the selected asset, so do not use it as a verified v2.2 installer. `./scripts/deploy.sh` prompts for a host, uses SSH/SCP as `pi`, refuses an existing `~/ipad-dashboard` and copies `src`, `scripts`, README, config and requirements; this includes any photos and configuration already in `src/`, and does not copy the updater. Review the source tree for private data before using it. These commands access remote systems and should be used only with authorization.
+- `./scripts/setup.sh --version v2.2.1` verifies the pinned release and refuses an existing destination; `--prepare-updater` stages a separate updater without touching an install. See installation and migration instructions above. `./scripts/deploy.sh` prompts for a host, uses SSH/SCP as `pi`, refuses an existing `~/ipad-dashboard` and copies `VERSION`, the entire `src`, `scripts`, README, config and requirements. This includes PWA assets and any photos and configuration already in `src/`, and does not copy the updater. Review the source tree for private data before using it. These commands access remote systems and should be used only with authorization.
 - `./scripts/install_qrcode.sh` checks `/usr/bin/python3` and may use apt/sudo to install QR packages; `./scripts/install_dependencies.sh` uses apt and pip, potentially `--break-system-packages` or a new venv. Both can change the host and use the network. `scripts/setup_psn.sh` runs a separate client and may install `requests` and write a PSN config in the current directory; it does not integrate gameplay into the active dashboard. Treat its credentials as secrets and do not run it from the served `src/` directory.
 
 ## Verification

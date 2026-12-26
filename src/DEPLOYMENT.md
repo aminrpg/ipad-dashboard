@@ -1,6 +1,6 @@
 # Deployment Guide - iPad Dashboard v2.1.0
 
-> **Historical v2.1 guide — not a current deployment recipe.** See [the current README](../README.md) for running local v2.2 on port 8888, updated scripts, service behavior, security, configuration and updater/release safety. The configuration, update procedure and device-test claims below are not verified for v2.2.
+> **Historical v2.1 guide — not a current deployment recipe.** See [the current README](../README.md) for verified fresh installation, safe existing-installation bootstrap, backups and manual restart. The configuration, update procedure and device-test claims below are not verified for v2.2.
 
 ## Quick Start
 
@@ -233,11 +233,7 @@ curl http://localhost:8888/api/ps5-status
 
 ## Updates
 
-To update the dashboard:
-1. Backup current `config.json` and `ps5_config.json`
-2. Replace `index.html` with new version
-3. Restart server
-4. Force reload on iPad (Cmd+Shift+R or clear cache)
+The historical single-file replacement instructions are not suitable for current releases. Follow [the README's update and migration procedure](../README.md#updating-and-release-safety); back up and verify the whole installation first, use the separately verified new updater, and restart the server manually after a successful update.
 
 ## Support
 
