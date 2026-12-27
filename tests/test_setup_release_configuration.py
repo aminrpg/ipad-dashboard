@@ -125,7 +125,8 @@ class SetupConfigurationTests(unittest.TestCase):
         # Use an independently constructed minimal valid archive, not the builder allowlist.
         names = ('update.sh', 'VERSION', 'src/index.html', 'src/backend.py', 'scripts/start.sh',
                  'src/dashboard-layout.css', 'src/icons/icon.svg', 'src/icons/icon-180.png',
-                 'src/icons/icon-192.png', 'src/icons/icon-512.png', 'src/manifest.json', 'requirements.txt')
+                 'src/icons/icon-192.png', 'src/icons/icon-512.png', 'src/manifest.json', 'requirements.txt',
+                 'src/psn_api_psnawp.py', 'scripts/setup_psn.sh')
         files = {name: (ROOT / name).read_bytes() for name in names}
         files['config.example.json'] = b'{"city": "Tehran"}\n'
         manifest = {'version': 'v2.2.7', 'files': {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}}
