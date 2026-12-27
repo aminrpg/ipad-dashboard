@@ -17,6 +17,14 @@ def fetch_status(token, api_factory=None):
         else:
             raise ImportError('PSN dependencies not installed')
         from psnawp_api import PSNAWP
+        # PSNAWP 3.1.0 otherwise creates a new SQLite directory for every
+        # process.  Use an in-memory SQLite limiter: the 60-second parent
+        # cache bounds process creation, and each worker keeps its limiter
+        # for all requests during its 30-second lifetime.
+        import importlib.util
+        if importlib.util.find_spec('psnawp_api.core') is not None:
+            from psnawp_api.core import request_builder
+            request_builder.get_temp_db_path = lambda: ':memory:'
         api_factory = PSNAWP
     api = api_factory(token)
     account_id = api.me().account_id
@@ -57,32 +65,80 @@ def credential_path():
     return os.path.join(os.path.expanduser('~'), '.config', 'ipad-dashboard', 'psn.json')
 
 
-def configure(token, target, validator=None):
-    """Validate before creating a new credential file; never replace one."""
+def open_private_parent(target, create=False):
+    """Open each directory without following links; reject untrusted parents."""
     import stat
+    path = os.path.abspath(os.fspath(target))
+    parts = path.split(os.sep)[1:-1]
+    fd = os.open('/', os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        for part in parts:
+            try:
+                child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+            except FileNotFoundError:
+                if not create:
+                    raise
+                os.mkdir(part, 0o700, dir_fd=fd)
+                child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+            os.close(fd)
+            fd = child
+            info = os.fstat(fd)
+            # Root-owned sticky directories such as /tmp are safe entry points;
+            # the next component must still be owned by the user or root.
+            if info.st_uid not in (0, os.getuid()) or (info.st_mode & 0o022 and not (info.st_uid == 0 and info.st_mode & stat.S_ISVTX)):
+                raise PermissionError('Unsafe directory')
+        info = os.fstat(fd)
+        if info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise PermissionError('Credential directory must be private')
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def configure(token, target, validator=None):
+    """Validate, stage durably, and publish without replacing anything."""
+    import secrets
     target = os.path.abspath(os.fspath(target))
+    stage = None
+    parent_fd = None
+    published = False
     try:
         if not isinstance(token, str) or not token.strip() or os.path.lexists(target):
             return False
         root = os.path.realpath(os.path.dirname(__file__))
-        if os.path.commonpath((root, os.path.realpath(target))) == root:
+        if os.path.commonpath((root, target)) == root:
             return False
+        # Refuse unsafe existing ancestry before sending a credential anywhere.
+        parent_fd = open_private_parent(target, create=True)
         status = (validator or fetch_status)(token)
         if not isinstance(status, dict) or status.get('status') not in ('playing', 'online', 'offline', 'unknown'):
             return False
-        parent = os.path.dirname(target)
-        os.makedirs(parent, mode=0o700, exist_ok=True)
-        if os.path.islink(parent) or not stat.S_ISDIR(os.stat(parent).st_mode):
-            return False
-        # Do not accept an unsafe credential directory.
-        if os.stat(parent).st_uid != os.getuid() or os.stat(parent).st_mode & 0o077:
-            return False
-        fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0), 0o600)
+        stage_name = '.' + os.path.basename(target) + '.stage-' + secrets.token_hex(16)
+        fd = os.open(stage_name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=parent_fd)
+        stage = stage_name
         with os.fdopen(fd, 'w', encoding='utf-8') as out:
             json.dump({'npsso_token': token}, out)
+            out.flush()
+            os.fsync(out.fileno())
+        os.fsync(parent_fd)
+        os.link(stage, os.path.basename(target), src_dir_fd=parent_fd, dst_dir_fd=parent_fd, follow_symlinks=False)
+        published = True
+        os.fsync(parent_fd)
         return True
     except Exception:
+        if stage is not None:
+            try:
+                directory = os.readlink('/proc/self/fd/' + str(parent_fd))
+            except OSError:
+                directory = os.path.dirname(target)
+            print('PSN setup failed; retained staging file (possibly incomplete): ' + os.path.join(directory, stage), file=sys.stderr)
+            if published:
+                print('Credential was published but durability could not be confirmed: ' + os.path.join(directory, os.path.basename(target)), file=sys.stderr)
         return False
+    finally:
+        if parent_fd is not None:
+            os.close(parent_fd)
 
 
 def main():
@@ -128,7 +184,7 @@ def main():
             return 0
     except Exception:
         pass
-    print('PSN setup failed; credentials were not saved.', file=sys.stderr)
+    print('PSN setup failed; see any retained-stage details above.', file=sys.stderr)
     return 1
 
 

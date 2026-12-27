@@ -20,7 +20,8 @@ ALLOWED = {'update.sh', 'VERSION', 'README.md', 'requirements.txt', 'config.exam
            'scripts/install_qrcode.sh', 'scripts/install_service.sh', 'scripts/uninstall_service.sh', 'scripts/deploy.sh'}
 REQUIRED = {'config.example.json', 'update.sh', 'VERSION', 'src/index.html', 'src/backend.py', 'scripts/start.sh',
             'src/dashboard-layout.css', 'src/icons/icon.svg', 'src/icons/icon-180.png',
-            'src/icons/icon-192.png', 'src/icons/icon-512.png', 'src/manifest.json', 'requirements.txt'}
+            'src/icons/icon-192.png', 'src/icons/icon-512.png', 'src/manifest.json', 'requirements.txt',
+            'src/psn_api_psnawp.py', 'scripts/setup_psn.sh'}
 TAG = re.compile(r'v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?\Z')
 def fail(message):
     raise ValueError(message)

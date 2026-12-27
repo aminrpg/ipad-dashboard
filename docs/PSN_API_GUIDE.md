@@ -1,5 +1,9 @@
 # راهنمای استفاده از PSN API
 
+> ⚠️ **هشدار امنیتی — محتوای تاریخی، اجرا نکنید.** دستورهای این صفحه قدیمی و ناامن‌اند: ممکن است توکن را افشا کنند یا فایل و تنظیمات موجود را بازنویسی کنند. هیچ‌یک از دستورهای زیر را اجرا نکنید. برای روش فعلی به [بخش PSN در README](../README.md#optional-psn-gameplay) مراجعه کنید.
+>
+> **SECURITY WARNING:** Historical commands below are unsafe and can expose credentials or overwrite files. Do not run them; use the current [README PSN instructions](../README.md#optional-psn-gameplay).
+
 ## 🎮 دریافت بازی در حال اجرا روی PS5
 
 ### مرحله 1: نصب وابستگی

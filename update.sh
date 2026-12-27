@@ -23,7 +23,8 @@ ALLOWED = {'update.sh', 'VERSION', 'README.md', 'requirements.txt', 'config.exam
            'scripts/start.sh', 'scripts/stop.sh', 'scripts/setup.sh', 'scripts/setup_psn.sh',
            'scripts/install_dependencies.sh', 'scripts/install_qrcode.sh',
            'scripts/install_service.sh', 'scripts/uninstall_service.sh', 'scripts/deploy.sh'}
-REQUIRED = {'config.example.json', 'update.sh', 'VERSION', 'src/index.html', 'src/backend.py', 'scripts/start.sh'}
+REQUIRED = {'config.example.json', 'update.sh', 'VERSION', 'src/index.html', 'src/backend.py', 'scripts/start.sh',
+            'src/psn_api_psnawp.py', 'scripts/setup_psn.sh'}
 # Only explicit release application paths may be adopted or replaced with approval.
 MIGRATABLE = {name for name in ALLOWED if name.startswith(('src/', 'scripts/'))} | {'VERSION'}
 INPUT = os.fdopen(3, 'r')

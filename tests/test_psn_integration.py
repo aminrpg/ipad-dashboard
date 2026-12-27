@@ -197,6 +197,15 @@ class PSNIntegrationTests(unittest.TestCase):
 sys.path.insert(0, os.environ['MODULE_DIR'])
 import psn_api_psnawp as psn
 from psnawp_api.core.authenticator import Authenticator
+from psnawp_api.core.request_builder import SQLiteBucket
+original_init = SQLiteBucket.init_from_file
+paths = []
+def inspected(*args, **kwargs):
+ paths.append(kwargs.get('db_path'))
+ bucket = original_init(*args, **kwargs)
+ assert bucket.conn.execute('pragma database_list').fetchone()[2] == ''
+ return bucket
+SQLiteBucket.init_from_file = inspected
 class Response:
  def __init__(self, data): self.data = data
  def json(self): return self.data
@@ -204,13 +213,16 @@ def fake(self, **kwargs):
  if 'basicPresences' in kwargs['url']: return Response({'basicPresence': {'primaryPlatformInfo': {'onlineStatus': 'online', 'platform': 'PS5'}, 'gameTitleInfoList': [{'titleName': 'Worker fixture'}]}})
  return Response({'accountId':'42','onlineId':'fixture'})
 Authenticator.get = fake
-assert psn.fetch_status('synthetic-token') == {'status':'playing','game':'Worker fixture'}
+for i in range(8):
+ assert psn.fetch_status('synthetic-token') == {'status':'playing','game':'Worker fixture'}
+assert paths == [':memory:'] * 8
 print('isolated real PSNAWP fixture passed')
 ''')
         env = {**os.environ, 'HOME': str(base), 'PYTHONPATH': str(dep), 'MODULE_DIR': str(source.parent)}
         result = subprocess.run([sys.executable, str(runner)], env=env, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('isolated real PSNAWP fixture passed', result.stdout)
+        self.assertNotIn('synthetic-token', result.stdout + result.stderr)
 
     def test_http_remains_responsive_while_psn_worker_is_slow(self):
         import backend, tempfile, json, os, time, functools, http.server, threading, urllib.request

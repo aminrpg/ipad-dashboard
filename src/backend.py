@@ -86,10 +86,14 @@ def query_psn():
     """Read only the private credential and use a bounded isolated worker."""
     if sys.version_info < (3, 11):
         return {'status': 'unknown'}
-    from psn_api_psnawp import credential_path
+    from psn_api_psnawp import credential_path, open_private_parent
     path = credential_path()
     try:
-        fd = os.open(path, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0))
+        parent_fd = open_private_parent(path)
+        try:
+            fd = os.open(os.path.basename(path), os.O_RDONLY | os.O_NOFOLLOW, dir_fd=parent_fd)
+        finally:
+            os.close(parent_fd)
         with os.fdopen(fd, 'r', encoding='utf-8') as f:
             info = os.fstat(f.fileno())
             if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077 or info.st_size > 4096:
