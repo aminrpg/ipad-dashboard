@@ -42,6 +42,9 @@ def fetch_status(token, api_factory=None):
     if not isinstance(platform, dict):
         raise ValueError('Invalid platform')
     state = platform.get('onlineStatus')
+    # A different primary device cannot establish PS5 presence.
+    if platform.get('platform') != 'PS5':
+        return {'status': 'unknown'}
     if state == 'offline':
         return {'status': 'offline'}
     if state != 'online':

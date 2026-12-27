@@ -129,6 +129,10 @@ class PSNIntegrationTests(unittest.TestCase):
         for state, expected in [('offline', 'offline'), ('hidden', 'unknown'), ('online', 'online')]:
             API.payload = {'basicPresence': {'primaryPlatformInfo': {'onlineStatus': state, 'platform': 'PS5'}}}
             self.assertEqual(psn.fetch_status('synthetic-token', API)['status'], expected)
+        for other_platform in ('MOBILE_APP', 'PS4', None):
+            for state in ('online', 'offline'):
+                API.payload = {'basicPresence': {'primaryPlatformInfo': {'onlineStatus': state, 'platform': other_platform}}}
+                self.assertEqual(psn.fetch_status('synthetic-token', API)['status'], 'unknown')
         for payload in ({}, {'basicPresence': {}}, {'basicPresence': {'primaryPlatformInfo': {'onlineStatus': 'online', 'platform': 'PS5'}, 'gameTitleInfoList': 'bad'}}):
             API.payload = payload
             with self.assertRaises(ValueError): psn.fetch_status('synthetic-token', API)
