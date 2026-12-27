@@ -39,13 +39,13 @@ class SetupConfigurationTests(unittest.TestCase):
     def test_real_update_preserves_config_ps5_and_photos(self):
         base = Path(tempfile.mkdtemp(prefix='update-config-', dir=os.environ.get('TMPDIR', '/opt/data/cache/scratch')))
         archive = base / 'candidate.tar.gz'
-        build = subprocess.run(['python3', str(ROOT / 'release_package.py'), '--tag', 'v2.2.2', '--output', str(archive)], capture_output=True, text=True)
+        build = subprocess.run(['python3', str(ROOT / 'release_package.py'), '--tag', 'v2.2.3', '--output', str(archive)], capture_output=True, text=True)
         self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
         server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Routes)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         url = 'http://127.0.0.1:%d' % server.server_port
-        Routes.routes = {'/release': json.dumps({'tag_name': 'v2.2.2', 'assets': [
+        Routes.routes = {'/release': json.dumps({'tag_name': 'v2.2.3', 'assets': [
             {'name': 'ipad-dashboard.tar.gz', 'browser_download_url': url + '/archive'}]}).encode(),
             '/archive': archive.read_bytes()}
         bins = base / 'bin'
@@ -86,13 +86,13 @@ class SetupConfigurationTests(unittest.TestCase):
     def test_previous_v221_updater_rejects_template_and_separate_updater_migrates(self):
         base = Path(tempfile.mkdtemp(prefix='previous-updater-', dir=os.environ.get('TMPDIR', '/opt/data/cache/scratch')))
         archive = base / 'candidate.tar.gz'
-        build = subprocess.run(['python3', str(ROOT / 'release_package.py'), '--tag', 'v2.2.2', '--output', str(archive)], capture_output=True, text=True)
+        build = subprocess.run(['python3', str(ROOT / 'release_package.py'), '--tag', 'v2.2.3', '--output', str(archive)], capture_output=True, text=True)
         self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
         previous = subprocess.run(['git', 'show', 'c7f3659:update.sh'], cwd=ROOT, capture_output=True, check=True).stdout
         server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Routes)
         thread = threading.Thread(target=server.serve_forever, daemon=True); thread.start()
         url = 'http://127.0.0.1:%d' % server.server_port
-        Routes.routes = {'/release': json.dumps({'tag_name': 'v2.2.2', 'assets': [
+        Routes.routes = {'/release': json.dumps({'tag_name': 'v2.2.3', 'assets': [
             {'name': 'ipad-dashboard.tar.gz', 'browser_download_url': url + '/archive'}]}).encode(), '/archive': archive.read_bytes()}
         install = base / 'install'; (install / 'src/photos').mkdir(parents=True)
         (install / 'config.json').write_bytes(b'private settings')
@@ -128,7 +128,7 @@ class SetupConfigurationTests(unittest.TestCase):
                  'src/icons/icon-192.png', 'src/icons/icon-512.png', 'src/manifest.json', 'requirements.txt')
         files = {name: (ROOT / name).read_bytes() for name in names}
         files['config.example.json'] = b'{"city": "Tehran"}\n'
-        manifest = {'version': 'v2.2.2', 'files': {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}}
+        manifest = {'version': 'v2.2.3', 'files': {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}}
         stream = io.BytesIO()
         with tarfile.open(fileobj=stream, mode='w:gz') as tar:
             for name, data in {**files, 'release-manifest.json': json.dumps(manifest).encode()}.items():
@@ -140,12 +140,12 @@ class SetupConfigurationTests(unittest.TestCase):
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         url = 'http://127.0.0.1:%d' % server.server_port
-        Routes.routes = {'/release': json.dumps({'tag_name': 'v2.2.2', 'assets': [
+        Routes.routes = {'/release': json.dumps({'tag_name': 'v2.2.3', 'assets': [
             {'name': 'ipad-dashboard.tar.gz', 'browser_download_url': url + '/archive'},
             {'name': 'ipad-dashboard.tar.gz.sha256', 'browser_download_url': url + '/checksum'}]}).encode(),
             '/archive': archive, '/checksum': (hashlib.sha256(archive).hexdigest() + '  ipad-dashboard.tar.gz\n').encode()}
         install = base / 'install'
-        command = ['bash', str(ROOT / 'scripts/setup.sh'), '--version', 'v2.2.2', '--release-api', url + '/release', '--install-dir', str(install)]
+        command = ['bash', str(ROOT / 'scripts/setup.sh'), '--version', 'v2.2.3', '--release-api', url + '/release', '--install-dir', str(install)]
         try:
             result = subprocess.run(command, capture_output=True, text=True, timeout=30)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
