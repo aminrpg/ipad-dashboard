@@ -45,7 +45,7 @@ class LegacyUpgrade(unittest.TestCase):
         proc = subprocess.run(['python3', str(source / 'release_package.py'), '--source', str(source), '--tag', 'v2.2.0', '--output', str(old)], text=True, capture_output=True)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         new = RUN / 'current.tar.gz'
-        proc = subprocess.run(['python3', str(ROOT / 'release_package.py'), '--tag', 'v2.2.6', '--output', str(new)], text=True, capture_output=True)
+        proc = subprocess.run(['python3', str(ROOT / 'release_package.py'), '--tag', 'v2.2.7', '--output', str(new)], text=True, capture_output=True)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         install = RUN / 'install با فاصله'; install.mkdir()
         bindir = RUN / 'bin'; bindir.mkdir()
@@ -72,7 +72,7 @@ class LegacyUpgrade(unittest.TestCase):
                 path = install / name; path.parent.mkdir(parents=True, exist_ok=True); path.write_bytes(data)
             dropin = RUN / 'systemd/ipad-dashboard.service.d/override.conf'; dropin.parent.mkdir(parents=True); dropin.write_bytes(b'[Service]\nEnvironment=MY_SETTING=private\n')
             before = snapshot()
-            serve('v2.2.6', new)
+            serve('v2.2.7', new)
             attempt = subprocess.run(command(install / 'update.sh'), env=env, capture_output=True, text=True, timeout=30)
             # The already-installed v2.2.0 updater has a fixed allowlist and cannot
             # accept the newly required VERSION and PWA paths. This is a blocker,
@@ -92,7 +92,7 @@ class LegacyUpgrade(unittest.TestCase):
             self.assertEqual(upgraded.returncode, 0, transcript.decode(errors='replace'))
             self.assertIn('VERSION', transcript.decode(errors='replace'))
             self.assertIn('previous: v2.2.0', transcript.decode(errors='replace'))
-            self.assertEqual((install / 'VERSION').read_bytes(), b'2.2.6')
+            self.assertEqual((install / 'VERSION').read_bytes(), b'2.2.7')
             self.assertEqual((install / 'config.example.json').read_bytes(), (ROOT / 'config.example.json').read_bytes())
             self.assertEqual((install / 'update.sh').read_bytes(), (ROOT / 'update.sh').read_bytes())
             for name, digest in before.items():
@@ -100,8 +100,8 @@ class LegacyUpgrade(unittest.TestCase):
                     self.assertEqual(hashlib.sha256((install / name).read_bytes()).hexdigest(), digest)
             self.assertEqual(dropin.read_bytes(), b'[Service]\nEnvironment=MY_SETTING=private\n')
             state = json.loads((install / '.ipad-dashboard-update-state.json').read_text())
-            self.assertEqual(state['version'], 'v2.2.6')
-            self.assertEqual(state['files']['VERSION'], hashlib.sha256(b'2.2.6').hexdigest())
+            self.assertEqual(state['version'], 'v2.2.7')
+            self.assertEqual(state['files']['VERSION'], hashlib.sha256(b'2.2.7').hexdigest())
             backups = list(RUN.glob('ipad-dashboard-update-*/backup/VERSION'))
             self.assertEqual(len(backups), 1)
             self.assertEqual(backups[0].read_bytes(), b'2.2.0\n')
@@ -111,7 +111,7 @@ class LegacyUpgrade(unittest.TestCase):
             t = threading.Thread(target=runtime.serve_forever, daemon=True); t.start()
             try:
                 with urllib.request.urlopen('http://127.0.0.1:%d/api/version' % runtime.server_port) as response:
-                    self.assertEqual(json.load(response)['version'], '2.2.6')
+                    self.assertEqual(json.load(response)['version'], '2.2.7')
             finally:
                 runtime.shutdown(); runtime.server_close(); t.join()
             # A mismatched tag is rejected before any installed files change.

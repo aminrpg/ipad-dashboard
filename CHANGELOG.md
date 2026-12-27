@@ -2,6 +2,11 @@
 
 All notable changes to iPad Dashboard will be documented in this file.
 
+## [2.2.7] - local, unpublished
+
+- Add optional PSNAWP gameplay with private verified setup, bounded background polling, cache and LAN fallback; the core dashboard does not require Python 3.11.
+- Restrict static GET/HEAD to public assets and photos without following symlinks. Existing PSN configuration is preserved. Real PSN authentication and Pi/iPad tests remain outstanding.
+
 ## [2.2.6] - local, unpublished
 
 - Replace stacked photo slides with one in-flow `<img>` whose `src` changes on a timer, defaulting to five seconds; existing configured intervals are preserved. The PS5/photo panel switch detaches the inactive panel instead of relying on visibility or stacking.

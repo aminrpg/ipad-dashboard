@@ -145,9 +145,9 @@ class RiskControlTests(unittest.TestCase):
         fake(base, 'pip3', 'exit 80')
         env = {**os.environ, 'PATH': str(base) + ':' + os.environ['PATH']}
         result = subprocess.run(['bash', str(ROOT / 'scripts/setup_psn.sh')], input='fake-token\n', cwd=base, env=env, capture_output=True, text=True)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertNotIn('cp backend_with_psn.py backend.py', result.stdout)
-        self.assertIn('not integrated', result.stdout.lower())
+        self.assertNotIn('fake-token', result.stdout + result.stderr)
 
 if __name__ == '__main__':
     unittest.main()

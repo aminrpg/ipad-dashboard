@@ -12,6 +12,11 @@ import os
 import glob
 import ipaddress
 import re
+import sys
+import time
+import threading
+import stat
+from urllib.parse import unquote
 from urllib.parse import urlparse, parse_qs
 from datetime import datetime
 
@@ -76,7 +81,113 @@ def get_version():
 
 VERSION = get_version()
 
+
+def query_psn():
+    """Read only the private credential and use a bounded isolated worker."""
+    if sys.version_info < (3, 11):
+        return {'status': 'unknown'}
+    from psn_api_psnawp import credential_path
+    path = credential_path()
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0))
+        with os.fdopen(fd, 'r', encoding='utf-8') as f:
+            info = os.fstat(f.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077 or info.st_size > 4096:
+                return {'status': 'unknown'}
+            value = json.load(f)
+        token = value.get('npsso_token') if isinstance(value, dict) else None
+        if not isinstance(token, str) or not token or len(token) > 1024:
+            return {'status': 'unknown'}
+        worker = os.path.join(os.path.dirname(__file__), 'psn_api_psnawp.py')
+        p = subprocess.run([sys.executable, worker, '--worker'], input=token, text=True,
+                           capture_output=True, timeout=30)
+        if p.returncode or len(p.stdout) > 4096:
+            return {'status': 'unknown'}
+        data = json.loads(p.stdout)
+        if isinstance(data, dict) and isinstance(data.get('game'), str) and token in data['game']:
+            return {'status': 'unknown'}
+        return data
+    except Exception:
+        return {'status': 'unknown'}
+
+
+class PSNStatusCache:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.value = {'status': 'unknown'}
+        self.updated = 0
+        self.busy = False
+
+    def get(self):
+        now = time.monotonic()
+        with self.lock:
+            if not self.busy and now - self.updated >= 60:
+                self.busy = True
+                threading.Thread(target=self.refresh, daemon=True).start()
+            return dict(self.value) if now - self.updated < 180 else {'status': 'unknown'}
+
+    def refresh(self):
+        try:
+            data = query_psn()
+            state = data.get('status') if isinstance(data, dict) else None
+            value = {'status': state} if state in ('online', 'offline', 'unknown') else {'status': 'unknown'}
+            if state == 'playing' and isinstance(data.get('game'), str) and 0 < len(data['game']) <= 200:
+                value = {'status': 'playing', 'game': data['game']}
+        except Exception:
+            value = {'status': 'unknown'}
+        with self.lock:
+            self.value = value
+            self.updated = time.monotonic()
+            self.busy = False
+
+
+PSN_CACHE = PSNStatusCache()
+
 class DashboardHandler(http.server.SimpleHTTPRequestHandler):
+    def send_head(self):
+        """Serve only published assets, never directories or symlinks."""
+        path = unquote(urlparse(self.path).path)
+        public = {'/': 'index.html', '/index.html': 'index.html',
+                  '/dashboard-layout.css': 'dashboard-layout.css', '/manifest.json': 'manifest.json',
+                  '/icons/icon.svg': 'icons/icon.svg', '/icons/icon-180.png': 'icons/icon-180.png',
+                  '/icons/icon-192.png': 'icons/icon-192.png', '/icons/icon-512.png': 'icons/icon-512.png'}
+        relative = public.get(path)
+        if relative is None and re.fullmatch(r'/photos/[^/\\]+\.(?:jpe?g|png|gif)', path, re.IGNORECASE):
+            relative = path[1:]
+        if relative is None or '\x00' in path:
+            self.send_error(404)
+            return None
+        root = os.path.abspath(self.directory)
+        parts = relative.split('/')
+        # Open component-by-component with no-follow: even races cannot escape root.
+        descriptors = []
+        try:
+            directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            descriptors.append(directory)
+            for part in parts[:-1]:
+                directory = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)
+                descriptors.append(directory)
+            fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory)
+            f = os.fdopen(fd, 'rb')
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode):
+                f.close()
+                raise OSError('not a file')
+            self.send_response(200)
+            self.send_header('Content-type', self.guess_type(relative))
+            self.send_header('Content-Length', str(info.st_size))
+            self.send_header('Last-Modified', self.date_time_string(info.st_mtime))
+            self.end_headers()
+            return f
+        except (OSError, ValueError):
+            self.send_error(404)
+            return None
+        finally:
+            for descriptor in descriptors:
+                os.close(descriptor)
+
+    def do_HEAD(self):
+        super().do_HEAD()
     
     def end_headers(self):
         # Enable CORS
@@ -113,13 +224,7 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
         elif path == '/qr':
             self.handle_qrcode()
         elif path == '/':
-            # Serve index.html as default
-            self.send_response(200)
-            self.send_header('Content-type', 'text/html; charset=utf-8')
-            self.end_headers()
-            with open('index.html', 'rb') as f:
-                self.wfile.write(f.read())
-            return
+            super().do_GET()
         else:
             # Serve static files
             super().do_GET()
@@ -153,10 +258,16 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
             self.send_json({'status': 'error', 'message': str(e)}, 500)
     
     def handle_ps5_status(self):
-        """Check PS5 network presence; PSNAWP gameplay is not implemented."""
-        if not load_config(CONFIG_PATH)['ps5']['enabled']:
+        """Prefer cached PSN gameplay, otherwise retain network-presence fallback."""
+        flags = load_config(CONFIG_PATH)['ps5']
+        if not flags['enabled']:
             self.send_json({'status': 'disabled'})
             return
+        if flags.get('use_psnawp', False):
+            status = PSN_CACHE.get()
+            if status['status'] in ('playing', 'online', 'offline'):
+                self.send_json(status)
+                return
         try:
             ps5_ip = None
             
@@ -198,8 +309,8 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
                 }
             
             self.send_json(response)
-        except Exception as e:
-            self.send_json({'status': 'error', 'message': str(e)}, 500)
+        except Exception:
+            self.send_json({'status': 'unknown', 'message': 'PS5 status unavailable'})
     
     def handle_weather(self):
         """Resolve the selected location before requesting weather."""

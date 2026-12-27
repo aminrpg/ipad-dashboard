@@ -10,7 +10,7 @@ A Persian-language home dashboard intended for an iPad Mini 2 (1024×768 landsca
 - **iPad:** iPad Mini 2 or newer, Safari browser (intended for iOS 12.5.8; current changes still need real-device testing)
 - **Network:** Both devices on the same trusted local network
 - **Dependencies:** Python standard library (no Flask); Linux utilities (`top`, `free`, `uptime`) for Pi metrics
-- **Optional:** `qrcode[pil]` for QR code generation. The default backend does not integrate PSNAWP gameplay.
+- **Optional:** `qrcode[pil]` for QR codes; PSNAWP 3.1.0 for PSN gameplay (Python 3.11+ only for this optional integration).
 
 ## Installation
 
@@ -130,13 +130,29 @@ If the example is absent from an older installed release, obtain it from a separ
 | `raspberry_pi.enabled` | `true` | Enable the Pi card and status polling. |
 | `raspberry_pi.monitor_cpu`, `monitor_memory`, `monitor_temperature` | `true` | Control those Pi metrics; disk and uptime are independent. |
 | `ps5.enabled` | `true` | Enable PS5 status polling. |
-| `ps5.use_psnawp` | `true` | Accepted for compatibility only; it does **not** activate PSNAWP or gameplay detection. |
+| `ps5.use_psnawp` | `true` | Enable optional PSN gameplay polling; disabled or unavailable PSN falls back to LAN presence. |
 
 With auto-location enabled the server requests `http://ip-api.com/json/` (unencrypted); a valid IP location takes precedence over city/country. Manual lookup uses Open-Meteo geocoding and requires an exact case-insensitive city and country/country-code match. If lookup fails, `/api/weather` returns an error rather than silently substituting Tehran coordinates. Forecast and air quality use Open-Meteo; the frontend also requests the Vazirmatn font from jsDelivr.
 
-To configure network presence, create `src/ps5_config.json` without overwriting an existing file, containing `{"ps5_ip": "<PS5-IP>"}`. The default `/api/ps5-status` responds `online`, `offline`, `unknown`, `disabled`, or an error based on configuration and ping. **It cannot detect gameplay.** The frontend can prioritize the gameplay card if a separate integration supplies `status: playing` on that endpoint, but the alternate PSN backend is not automatically wired into this dashboard. Network presence alone never indicates gameplay.
+To configure network presence, create `src/ps5_config.json` without overwriting an existing file, containing `{"ps5_ip": "<PS5-IP>"}`. Network presence alone never indicates gameplay.
 
-The clock updates every second, version checks every minute, and the photo/PS5 carousel uses its own 10-second interval. Browser storage overrides theme and language only when available. The server has no authentication or TLS, enables permissive CORS and serves static files from `src/`; files placed there, including `src/ps5_config.json`, can be requested by network clients. Do not expose it to untrusted networks or put secrets in the served directory. The backend is single-threaded, so slow weather calls can delay other requests.
+### Optional PSN gameplay
+
+The installed systemd unit uses `/usr/bin/python3` and its service user's home. The main dashboard still supports Python 3.7+, but PSN requires `/usr/bin/python3` 3.11+ and PSNAWP 3.1.0. Do not install globally, use `--break-system-packages`, or assume another venv is visible to the service. Run these commands **as the service user**, without sudo, after reviewing the network/install side effects:
+
+```bash
+/usr/bin/python3 --version
+/usr/bin/python3 -m pip --version
+mkdir -p "$HOME/.local/share/ipad-dashboard"
+/usr/bin/python3 -m pip install --ignore-installed --target "$HOME/.local/share/ipad-dashboard/psn-deps" 'PSNAWP==3.1.0'
+bash scripts/setup_psn.sh
+```
+
+If pip is unavailable, arrange a distribution-managed `python3-pip` first; pip's `--target` isolates PSN dependencies from the system interpreter and dashboard. Use a fresh target, never overwrite a prior installation without review. The setup prompts for NPSSO with input hidden and tests authenticated account and presence before creating `~/.config/ipad-dashboard/psn.json` (0600). It refuses existing credentials, including symlinks; legacy PSN files are preserved, not imported or removed. To replace expired credentials, first obtain approval and manually move the old private file to a secure backup; rerun setup. Never paste NPSSO into a command or chat. Run setup with the same HOME and user as the service. Restart the service only after approval.
+
+`/api/ps5-status` returns `playing` with a string `game` when PSN reports a PS5 game, independent of local ping. Background refresh is cached for 60 seconds and the isolated worker is limited to 30 seconds. Missing dependency, invalid/expired credentials, hidden presence or malformed responses safely fall back to LAN; actual PSN login and Pi/iPad behavior require real-device verification. No legacy files are migrated.
+
+The clock updates every second, version checks every minute, and the photo/PS5 carousel uses its own 10-second interval. Browser storage overrides theme and language only when available. The server has no authentication or TLS, enables permissive CORS, and exposes only allowlisted public assets and image files under `photos/` (not symlinks). Do not expose it to untrusted networks or put secrets in `src/`. The backend is single-threaded, so slow weather or LAN calls can delay other requests.
 
 ## Updating and release safety
 
@@ -186,7 +202,7 @@ The builder requires the tag to match `VERSION`, rejects symlinks and existing o
 - `sudo ./scripts/install_service.sh` requires an existing `src/backend.py`, refuses an existing unit or symlink, creates `/etc/systemd/system/ipad-dashboard.service`, reloads systemd, enables and starts it. It runs `/usr/bin/python3` as `SUDO_USER` (or `USER`/root), with the project's `src/` as working directory. Review side effects and the selected user first. Status/logs: `sudo systemctl status ipad-dashboard.service` and `sudo journalctl -u ipad-dashboard.service -f`.
 - `sudo ./scripts/uninstall_service.sh --disable` is opt-in: it writes a systemd drop-in that blocks future starts, reloads systemd and stops the service; unit, links and data remain. It refuses an existing drop-in and may leave it in place if reload/stop fails. Restoration requires manual review; do not delete anything automatically.
 - `./scripts/setup.sh --version v2.2.2` verifies the pinned release and refuses an existing destination; `--prepare-updater` stages a separate updater without touching an install. See installation and migration instructions above. `./scripts/deploy.sh` prompts for a host, uses SSH/SCP as `pi`, refuses an existing `~/ipad-dashboard` and copies `VERSION`, the entire `src`, `scripts`, README, config and requirements. This includes PWA assets and any photos and configuration already in `src/`, and does not copy the updater. Review the source tree for private data before using it. These commands access remote systems and should be used only with authorization.
-- `./scripts/install_qrcode.sh` checks `/usr/bin/python3` and may use apt/sudo to install QR packages; `./scripts/install_dependencies.sh` uses apt and pip, potentially `--break-system-packages` or a new venv. Both can change the host and use the network. `scripts/setup_psn.sh` runs a separate client and may install `requests` and write a PSN config in the current directory; it does not integrate gameplay into the active dashboard. Treat its credentials as secrets and do not run it from the served `src/` directory.
+- `./scripts/install_qrcode.sh` checks `/usr/bin/python3` and may use apt/sudo to install QR packages; `./scripts/install_dependencies.sh` uses apt and pip, potentially `--break-system-packages` or a new venv. Both can change the host and use the network. `scripts/setup_psn.sh` prompts privately and authenticates with PSN; it never installs dependencies. See the optional PSN instructions above.
 
 ## Verification
 
