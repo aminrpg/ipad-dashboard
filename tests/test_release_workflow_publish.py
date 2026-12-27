@@ -60,6 +60,9 @@ class PublishTests(unittest.TestCase):
         (self.directory / 'ipad-dashboard.tar.gz').write_bytes(b'archive')
         digest = hashlib.sha256(b'archive').hexdigest()
         (self.directory / 'ipad-dashboard.tar.gz.sha256').write_text(digest + '  ipad-dashboard.tar.gz\n')
+        for name, data in [('bootstrap.sh', b'bootstrap'), ('update.sh', b'updater')]:
+            (self.directory / name).write_bytes(data)
+            (self.directory / (name + '.sha256')).write_text(hashlib.sha256(data).hexdigest() + '  ' + name + '\n')
 
     def publish(self):
         return self.module.publish(self.api, 'owner/repo', 'v1.2.3', 'a' * 40, self.directory)
@@ -67,7 +70,7 @@ class PublishTests(unittest.TestCase):
     def test_success_creates_only_new_release_and_verifies_assets(self):
         self.publish()
         self.assertFalse(self.api.release['draft'])
-        self.assertEqual(len(self.api.assets), 2)
+        self.assertEqual(len(self.api.assets), 6)
         self.assertTrue(all(method != 'DELETE' for method, _ in self.api.calls))
 
     def test_existing_release_or_tag_aborts_without_writes(self):

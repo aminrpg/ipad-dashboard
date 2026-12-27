@@ -43,11 +43,13 @@ def publish(api, repo, tag, sha, directory):
         raise ValueError('invalid release tag')
     if not re.fullmatch(r'[0-9a-f]{40}', sha) or not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo):
         raise ValueError('invalid source SHA or repository')
-    names = ('ipad-dashboard.tar.gz', 'ipad-dashboard.tar.gz.sha256')
+    payloads = ('ipad-dashboard.tar.gz', 'bootstrap.sh', 'update.sh')
+    names = tuple(item for name in payloads for item in (name, name + '.sha256'))
     assets = {name: (directory / name).read_bytes() for name in names}
-    checksum = hashlib.sha256(assets[names[0]]).hexdigest()
-    if assets[names[1]] != (checksum + '  ' + names[0] + '\n').encode():
-        raise ValueError('local checksum mismatch')
+    for name in payloads:
+        checksum = hashlib.sha256(assets[name]).hexdigest()
+        if assets[name + '.sha256'] != (checksum + '  ' + name + '\n').encode():
+            raise ValueError('local checksum mismatch: ' + name)
     main = api.request('GET', '/git/ref/heads/main')
     if not main or main['object']['type'] != 'commit' or main['object']['sha'] != sha:
         raise ValueError('source commit is no longer the main tip; start a new authorized run')

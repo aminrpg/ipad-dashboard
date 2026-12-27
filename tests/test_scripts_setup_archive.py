@@ -20,7 +20,7 @@ class SetupArchiveTests(unittest.TestCase):
         archive = home / 'ipad-dashboard.tar.gz'
         archive.write_bytes(b'existing archive')
         candidate = base / 'candidate.tar.gz'
-        build = subprocess.run(['python3', str(ROOT / 'release_package.py'), '--tag', 'v2.2.1', '--output', str(candidate)], text=True, capture_output=True, timeout=30)
+        build = subprocess.run(['python3', str(ROOT / 'release_package.py'), '--tag', 'v2.2.2', '--output', str(candidate)], text=True, capture_output=True, timeout=30)
         self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
         data = candidate.read_bytes()
 
@@ -37,7 +37,7 @@ class SetupArchiveTests(unittest.TestCase):
         server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
         url = 'http://127.0.0.1:%d' % server.server_port
         server.routes = {
-            '/latest': json.dumps({'tag_name': 'v2.2.1', 'assets': [
+            '/latest': json.dumps({'tag_name': 'v2.2.2', 'assets': [
                 {'name': 'ipad-dashboard.tar.gz', 'browser_download_url': url + '/archive'},
                 {'name': 'ipad-dashboard.tar.gz.sha256', 'browser_download_url': url + '/sha256'},
             ]}).encode(),
@@ -48,7 +48,7 @@ class SetupArchiveTests(unittest.TestCase):
         thread.start()
         try:
             env = {**os.environ, 'HOME': str(home), 'TMPDIR': str(base)}
-            result = subprocess.run(['bash', str(ROOT / 'scripts/setup.sh'), '--version', 'v2.2.1', '--release-api', url + '/latest'], text=True, capture_output=True, env=env, timeout=30)
+            result = subprocess.run(['bash', str(ROOT / 'scripts/setup.sh'), '--version', 'v2.2.2', '--release-api', url + '/latest'], text=True, capture_output=True, env=env, timeout=30)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertTrue(archive.is_file())
             self.assertEqual(archive.read_bytes(), b'existing archive')

@@ -65,10 +65,16 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
           python3 release_package.py --tag "$RELEASE_TAG" --output "$RUNNER_TEMP/ipad-dashboard.tar.gz"
+          cp scripts/bootstrap.sh "$RUNNER_TEMP/bootstrap.sh"
+          cp update.sh "$RUNNER_TEMP/update.sh"
           cd "$RUNNER_TEMP"
           sha256sum ipad-dashboard.tar.gz > ipad-dashboard.tar.gz.sha256
-          sha256sum -c ipad-dashboard.tar.gz.sha256
+          sha256sum bootstrap.sh > bootstrap.sh.sha256
+          sha256sum update.sh > update.sh.sha256
+          sha256sum -c ipad-dashboard.tar.gz.sha256 bootstrap.sh.sha256 update.sh.sha256
           printf 'archive_sha256=%s\n' "$(sha256sum ipad-dashboard.tar.gz | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+          printf 'bootstrap_sha256=%s\n' "$(sha256sum bootstrap.sh | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+          printf 'updater_sha256=%s\n' "$(sha256sum update.sh | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
       - name: Stage tested artifact
         uses: actions/upload-artifact@v4
         with:
@@ -76,11 +82,17 @@ jobs:
           path: |
             ${{ runner.temp }}/ipad-dashboard.tar.gz
             ${{ runner.temp }}/ipad-dashboard.tar.gz.sha256
+            ${{ runner.temp }}/bootstrap.sh
+            ${{ runner.temp }}/bootstrap.sh.sha256
+            ${{ runner.temp }}/update.sh
+            ${{ runner.temp }}/update.sh.sha256
           if-no-files-found: error
     outputs:
       tag: ${{ steps.validate.outputs.tag }}
       sha: ${{ steps.validate.outputs.sha }}
       archive_sha256: ${{ steps.build.outputs.archive_sha256 }}
+      bootstrap_sha256: ${{ steps.build.outputs.bootstrap_sha256 }}
+      updater_sha256: ${{ steps.build.outputs.updater_sha256 }}
 
   publish:
     needs: release
@@ -101,10 +113,14 @@ jobs:
       - name: Verify artifact against tested job output
         env:
           EXPECTED_HASH: ${{ needs.release.outputs.archive_sha256 }}
+          BOOTSTRAP_HASH: ${{ needs.release.outputs.bootstrap_sha256 }}
+          UPDATER_HASH: ${{ needs.release.outputs.updater_sha256 }}
         run: |
           set -euo pipefail
-          [[ "$EXPECTED_HASH" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$EXPECTED_HASH" =~ ^[0-9a-f]{64}$ && "$BOOTSTRAP_HASH" =~ ^[0-9a-f]{64}$ && "$UPDATER_HASH" =~ ^[0-9a-f]{64}$ ]]
           printf '%s  %s\n' "$EXPECTED_HASH" "$RUNNER_TEMP/ipad-dashboard.tar.gz" | sha256sum -c -
+          printf '%s  %s\n' "$BOOTSTRAP_HASH" "$RUNNER_TEMP/bootstrap.sh" | sha256sum -c -
+          printf '%s  %s\n' "$UPDATER_HASH" "$RUNNER_TEMP/update.sh" | sha256sum -c -
       - name: Create new draft and publish verified assets
         env:
           GH_TOKEN: ${{ github.token }}

@@ -2,6 +2,11 @@
 
 All notable changes to iPad Dashboard will be documented in this file.
 
+## [2.2.2] - local, unpublished
+
+- Add a pinned bootstrap that resolves latest once and verifies the matching release archive and separate safe updater before installing or migrating.
+- Attach bootstrap and updater with SHA-256 files in the release workflow; checksums are not independent signatures.
+
 ## [2.2.1] - 2026-12-26 (local, unpublished source)
 
 This entry describes the current local source, not a verified published release or updated release asset. The updater, scripts and manifest-based release builder are present locally; no v2.2.1 release or tag is created by these changes.
