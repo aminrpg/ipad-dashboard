@@ -2,6 +2,10 @@
 
 All notable changes to iPad Dashboard will be documented in this file.
 
+## [2.2.8] - local, unpublished
+
+- Make PSN integration and security test temporary directories portable across local and CI environments.
+
 ## [2.2.7] - local, unpublished
 
 - Add optional PSNAWP gameplay with private verified setup, bounded background polling, cache and LAN fallback; the core dashboard does not require Python 3.11.

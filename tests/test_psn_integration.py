@@ -27,7 +27,7 @@ class PSNIntegrationTests(unittest.TestCase):
     def test_setup_verifies_before_create_and_preserves_existing(self):
         import tempfile
         from unittest.mock import patch
-        base = Path(tempfile.mkdtemp(prefix='psn-setup-', dir='/opt/data/cache/scratch'))
+        base = Path(tempfile.mkdtemp(prefix='psn-setup-', dir=tempfile.gettempdir()))
         target = base / 'private' / 'psn.json'
         with patch.object(psn, 'fetch_status', side_effect=ValueError('secret provider error')):
             self.assertFalse(psn.configure('synthetic-token', target))
@@ -58,7 +58,7 @@ class PSNIntegrationTests(unittest.TestCase):
         import functools, http.server, threading, urllib.request, urllib.error
         import tempfile
         import backend
-        base = Path(tempfile.mkdtemp(prefix='psn-http-', dir='/opt/data/cache/scratch'))
+        base = Path(tempfile.mkdtemp(prefix='psn-http-', dir=tempfile.gettempdir()))
         (base / 'index.html').write_text('public')
         (base / 'secret.json').write_text('secret')
         (base / 'photos').mkdir()
@@ -106,7 +106,7 @@ class PSNIntegrationTests(unittest.TestCase):
 
     def test_isolated_dependencies_used_only_by_worker(self):
         import subprocess, tempfile, os
-        base = Path(tempfile.mkdtemp(prefix='psn-isolated-', dir='/opt/data/cache/scratch'))
+        base = Path(tempfile.mkdtemp(prefix='psn-isolated-', dir=tempfile.gettempdir()))
         package = base / '.local/share/ipad-dashboard/psn-deps/psnawp_api'
         package.mkdir(parents=True)
         (package / '__init__.py').write_text('''class PSNAWP:
@@ -141,7 +141,7 @@ class PSNIntegrationTests(unittest.TestCase):
         import backend, subprocess
         from unittest.mock import patch
         import tempfile, json, os
-        base = Path(tempfile.mkdtemp(prefix='psn-query-', dir='/opt/data/cache/scratch'))
+        base = Path(tempfile.mkdtemp(prefix='psn-query-', dir=tempfile.gettempdir()))
         credential = base / 'psn.json'
         credential.write_text(json.dumps({'npsso_token': 'synthetic-secret'})); credential.chmod(0o600)
         with patch.object(psn, 'credential_path', return_value=str(credential)), patch.object(backend.subprocess, 'run', side_effect=subprocess.TimeoutExpired('worker', 30)) as run:
@@ -178,7 +178,7 @@ class PSNIntegrationTests(unittest.TestCase):
     def test_credential_path_inside_served_root_is_rejected(self):
         import tempfile
         from unittest.mock import patch
-        base = Path(tempfile.mkdtemp(prefix='psn-served-root-', dir='/opt/data/cache/scratch'))
+        base = Path(tempfile.mkdtemp(prefix='psn-served-root-', dir=tempfile.gettempdir()))
         served = base / 'src'; served.mkdir(mode=0o700)
         target = served / 'psn.json'
         with patch.object(psn, '__file__', str(served / 'psn_api_psnawp.py')), patch.object(psn, 'fetch_status', return_value={'status': 'offline'}):
@@ -191,7 +191,7 @@ class PSNIntegrationTests(unittest.TestCase):
         if not installed:
             self.skipTest('PSNAWP_INSTALLED_SITE not supplied')
         site = Path(installed)
-        base = Path(tempfile.mkdtemp(prefix='psn-real-worker-', dir='/opt/data/cache/scratch'))
+        base = Path(tempfile.mkdtemp(prefix='psn-real-worker-', dir=tempfile.gettempdir()))
         dep = base / '.local/share/ipad-dashboard/psn-deps'; dep.mkdir(parents=True)
         for entry in site.iterdir():
             (dep / entry.name).symlink_to(entry, target_is_directory=entry.is_dir())
@@ -231,7 +231,7 @@ print('isolated real PSNAWP fixture passed')
     def test_http_remains_responsive_while_psn_worker_is_slow(self):
         import backend, tempfile, json, os, time, functools, http.server, threading, urllib.request
         from unittest.mock import patch
-        base = Path(tempfile.mkdtemp(prefix='psn-http-worker-', dir='/opt/data/cache/scratch'))
+        base = Path(tempfile.mkdtemp(prefix='psn-http-worker-', dir=tempfile.gettempdir()))
         (base / 'index.html').write_text('public')
         cfg = base / 'config.json'; cfg.write_text(json.dumps({'ps5': {'enabled': True, 'use_psnawp': True}}))
         os.mkdir(base / 'photos')
@@ -248,7 +248,7 @@ print('isolated real PSNAWP fixture passed')
             with patch.object(backend, 'query_psn', side_effect=delayed):
                 with urllib.request.urlopen(url + '/api/ps5-status', timeout=1) as r: self.assertEqual(json.load(r)['status'], 'unknown')
                 self.assertTrue(started.wait(1))
-                with urllib.request.urlopen(url + '/api/version', timeout=1) as r: self.assertEqual(json.load(r)['version'], '2.2.7')
+                with urllib.request.urlopen(url + '/api/version', timeout=1) as r: self.assertEqual(json.load(r)['version'], (ROOT / 'VERSION').read_text().strip())
                 release.set()
                 for i in range(100):
                     if backend.PSN_CACHE.get()['status'] == 'playing': break
@@ -259,7 +259,7 @@ print('isolated real PSNAWP fixture passed')
 
     def test_dependency_dir_excludes_system_site_packages(self):
         import subprocess, tempfile, os
-        base = Path(tempfile.mkdtemp(prefix='psn-dep-isolation-', dir='/opt/data/cache/scratch'))
+        base = Path(tempfile.mkdtemp(prefix='psn-dep-isolation-', dir=tempfile.gettempdir()))
         dep = base / '.local/share/ipad-dashboard/psn-deps'
         package = dep / 'psnawp_api'; package.mkdir(parents=True)
         (package / '__init__.py').write_text('''import sys

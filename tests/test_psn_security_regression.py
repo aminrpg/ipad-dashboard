@@ -15,7 +15,7 @@ import backend
 
 class PSNSecurityRegression(unittest.TestCase):
     def setUp(self):
-        self.base = Path(tempfile.mkdtemp(prefix='psn-security-', dir='/opt/data/cache/scratch'))
+        self.base = Path(tempfile.mkdtemp(prefix='psn-security-', dir=tempfile.gettempdir()))
 
     def test_symlinked_ancestor_rejected_for_setup_and_read(self):
         real = self.base / 'real'; real.mkdir(mode=0o700)
