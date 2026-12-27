@@ -263,7 +263,7 @@ class UpdaterTests(unittest.TestCase):
         self.release()
         proc = self.run_update()
         self.assertNotEqual(proc.returncode, 0)
-        self.assertIn('require interactive migration approval', proc.stderr)
+        self.assertIn('require interactive approval', proc.stderr)
         self.assertEqual((self.install / 'src/index.html').read_text(), 'my custom dashboard')
         self.assertFalse((self.install / 'src/backend.py').exists())
 
