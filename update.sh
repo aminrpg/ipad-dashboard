@@ -228,12 +228,12 @@ def main():
     if preserved_unmanaged:
         print('Preserving unmanaged non-code files: ' + ', '.join(preserved_unmanaged))
     if conflicts:
-        print('Unmanaged code files requiring explicit migration approval:')
+        print('Unmanaged code files will be backed up and overwritten:')
         for name in conflicts: print('  ' + name)
-        print('These files will be backed up and overwritten; config, photos, unknown files and the old updater are preserved.')
+        print('Config, photos, unknown files and the old updater are preserved.')
         if not INPUT.isatty() or not sys.stdout.isatty():
-            fail('Unmanaged or locally modified files require interactive migration approval; no changes made')
-        if ask('Type MIGRATE to approve replacing exactly these files: ') != 'MIGRATE':
+            fail('Unmanaged or locally modified files require interactive approval; no changes made')
+        if ask('Replace these files? [y/N] ').lower() != 'y':
             fail('Migration not approved; no changes made')
     if not a.yes:
         if ask('Install %s into %s? [y/N] ' % (tag, ROOT)).lower() != 'y':
@@ -314,7 +314,17 @@ def main():
         active = subprocess.run(['systemctl', 'is-active', '--quiet', 'ipad-dashboard.service'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
     except OSError: pass
     if active:
-        print('Active systemd service detected. Restart required: sudo systemctl restart ipad-dashboard.service')
+        is_root = os.geteuid() == 0
+        if is_root:
+            print('Restarting service...')
+            restart = subprocess.run(['systemctl', 'restart', 'ipad-dashboard.service'], capture_output=True, text=True)
+            if restart.returncode == 0:
+                print('Service restarted successfully.')
+            else:
+                print('Service restart failed:', restart.stderr, file=sys.stderr)
+                print('Restart manually: sudo systemctl restart ipad-dashboard.service')
+        else:
+            print('Active systemd service detected. Restart required: sudo systemctl restart ipad-dashboard.service')
     else:
         print('Restart required if the dashboard server is running; stop and start it using your usual method. No service was restarted.')
 try:
