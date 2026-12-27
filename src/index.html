@@ -343,17 +343,13 @@
             left: 0;
             width: 100%;
             height: 100%;
-            opacity: 0;
-            transition: opacity 0.5s ease;
-            pointer-events: none;
-            display: -webkit-box;
-            display: -webkit-flex;
-            display: flex;
+            display: none;
         }
 
         .carousel-slide.active {
-            opacity: 1;
-            pointer-events: auto;
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
             z-index: 1;
         }
 
@@ -1024,14 +1020,11 @@
             left: 0;
             width: 100%;
             height: 100%;
-            opacity: 0;
-            transition: opacity 0.5s ease;
-            pointer-events: none;
+            display: none;
         }
 
         .carousel-slide.active {
-            opacity: 1;
-            pointer-events: auto;
+            display: block;
         }
 
         .carousel-indicators {
@@ -1256,8 +1249,10 @@
             left: 0;
             width: 100%;
             height: 100%;
-            opacity: 0;
-            transition: opacity 1s ease-in-out;
+            display: none;
+        }
+
+        .photo-slide.active {
             display: -webkit-box;
             display: -webkit-flex;
             display: flex;
@@ -1267,10 +1262,6 @@
             -webkit-box-pack: center;
             -webkit-justify-content: center;
             justify-content: center;
-        }
-
-        .photo-slide.active {
-            opacity: 1;
             z-index: 1;
         }
 

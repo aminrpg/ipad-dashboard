@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Carousel iOS 12 Regression Test</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, sans-serif;
+            background: #000;
+            color: #fff;
+            padding: 20px;
+        }
+        .test-results {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        h1 { margin-bottom: 20px; font-size: 24px; }
+        .test-case {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .test-case h2 {
+            font-size: 18px;
+            margin-bottom: 15px;
+        }
+        .test-status {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            margin-left: 10px;
+        }
+        .pass {
+            background: rgba(0, 210, 106, 0.2);
+            color: #00d26a;
+        }
+        .fail {
+            background: rgba(255, 87, 87, 0.2);
+            color: #ff5757;
+        }
+        .carousel-container {
+            position: relative;
+            width: 100%;
+            height: 200px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            margin: 15px 0;
+        }
+        .carousel-slide {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+        }
+        .carousel-slide.active {
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
+            -webkit-box-align: center;
+            -webkit-align-items: center;
+            align-items: center;
+            -webkit-box-pack: center;
+            -webkit-justify-content: center;
+            justify-content: center;
+            z-index: 1;
+        }
+        .photo-slide {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+        }
+        .photo-slide.active {
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
+            -webkit-box-align: center;
+            -webkit-align-items: center;
+            align-items: center;
+            -webkit-box-pack: center;
+            -webkit-justify-content: center;
+            justify-content: center;
+            z-index: 1;
+        }
+        .slide-content {
+            font-size: 32px;
+            font-weight: bold;
+            text-align: center;
+        }
+        button {
+            background: #5e6ad2;
+            border: none;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 16px;
+            margin: 10px 5px 0 0;
+            cursor: pointer;
+        }
+        button:active {
+            background: #4c5bc4;
+        }
+        .log {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 10px;
+            border-radius: 6px;
+            font-family: monospace;
+            font-size: 12px;
+            margin-top: 10px;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+        .log-entry {
+            padding: 2px 0;
+        }
+        .summary {
+            background: rgba(94, 106, 210, 0.1);
+            border: 1px solid rgba(94, 106, 210, 0.3);
+            padding: 20px;
+            border-radius: 12px;
+            margin-top: 20px;
+        }
+        .summary h2 {
+            font-size: 20px;
+            margin-bottom: 10px;
+        }
+        .device-info {
+            font-size: 14px;
+            color: #a0a0a0;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-results">
+        <h1>iOS 12 Carousel Visibility Test</h1>
+        
+        <div class="test-case">
+            <h2>Test 1: Carousel Slide Visibility <span class="test-status" id="test1Status">TESTING</span></h2>
+            <p>Verifying that .carousel-slide with .active class is visible</p>
+            <div class="carousel-container" id="carouselTest">
+                <div class="carousel-slide active" style="background: #ff5757;">
+                    <div class="slide-content">Carousel Slide 1</div>
+                </div>
+                <div class="carousel-slide" style="background: #5e6ad2;">
+                    <div class="slide-content">Carousel Slide 2</div>
+                </div>
+            </div>
+            <button onclick="toggleCarouselSlide()">Toggle Slide</button>
+            <button onclick="runTest1()">Run Test</button>
+            <div class="log" id="test1Log"></div>
+        </div>
+        
+        <div class="test-case">
+            <h2>Test 2: Photo Slide Visibility <span class="test-status" id="test2Status">TESTING</span></h2>
+            <p>Verifying that .photo-slide with .active class is visible</p>
+            <div class="carousel-container" id="photoTest">
+                <div class="photo-slide active" style="background: #00d26a;">
+                    <div class="slide-content">Photo Slide 1</div>
+                </div>
+                <div class="photo-slide" style="background: #fbbf24;">
+                    <div class="slide-content">Photo Slide 2</div>
+                </div>
+            </div>
+            <button onclick="togglePhotoSlide()">Toggle Photo</button>
+            <button onclick="runTest2()">Run Test</button>
+            <div class="log" id="test2Log"></div>
+        </div>
+        
+        <div class="summary">
+            <h2>Test Summary</h2>
+            <div id="summaryText">Click "Run Test" buttons to verify carousel visibility on iOS 12</div>
+            <div class="device-info" id="deviceInfo"></div>
+        </div>
+    </div>
+    
+    <script>
+        var carouselIndex = 0;
+        var photoIndex = 0;
+        
+        function log(testId, message) {
+            var logEl = document.getElementById(testId + 'Log');
+            var entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.textContent = new Date().toLocaleTimeString() + ': ' + message;
+            logEl.appendChild(entry);
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+        
+        function toggleCarouselSlide() {
+            var slides = document.querySelectorAll('#carouselTest .carousel-slide');
+            slides[carouselIndex].classList.remove('active');
+            carouselIndex = (carouselIndex + 1) % slides.length;
+            slides[carouselIndex].classList.add('active');
+            log('test1', 'Toggled to slide ' + (carouselIndex + 1));
+        }
+        
+        function togglePhotoSlide() {
+            var slides = document.querySelectorAll('#photoTest .photo-slide');
+            slides[photoIndex].classList.remove('active');
+            photoIndex = (photoIndex + 1) % slides.length;
+            slides[photoIndex].classList.add('active');
+            log('test2', 'Toggled to photo ' + (photoIndex + 1));
+        }
+        
+        function isVisible(element) {
+            var style = window.getComputedStyle(element);
+            return style.display !== 'none' && 
+                   style.visibility !== 'hidden' && 
+                   style.opacity !== '0';
+        }
+        
+        function runTest1() {
+            log('test1', '--- Starting Test 1 ---');
+            var slides = document.querySelectorAll('#carouselTest .carousel-slide');
+            var activeSlide = document.querySelector('#carouselTest .carousel-slide.active');
+            
+            log('test1', 'Total slides: ' + slides.length);
+            log('test1', 'Active slide index: ' + carouselIndex);
+            
+            var passed = true;
+            
+            for (var i = 0; i < slides.length; i++) {
+                var slide = slides[i];
+                var hasActive = slide.classList.contains('active');
+                var visible = isVisible(slide);
+                var style = window.getComputedStyle(slide);
+                
+                log('test1', 'Slide ' + (i + 1) + ': active=' + hasActive + 
+                    ', display=' + style.display + ', visible=' + visible);
+                
+                if (hasActive && !visible) {
+                    log('test1', 'FAIL: Active slide is not visible!');
+                    passed = false;
+                }
+                if (!hasActive && visible) {
+                    log('test1', 'FAIL: Inactive slide is visible!');
+                    passed = false;
+                }
+            }
+            
+            var statusEl = document.getElementById('test1Status');
+            if (passed) {
+                log('test1', 'PASS: Carousel visibility works correctly');
+                statusEl.textContent = 'PASS';
+                statusEl.className = 'test-status pass';
+            } else {
+                log('test1', 'FAIL: Carousel visibility bug detected');
+                statusEl.textContent = 'FAIL';
+                statusEl.className = 'test-status fail';
+            }
+            
+            updateSummary();
+        }
+        
+        function runTest2() {
+            log('test2', '--- Starting Test 2 ---');
+            var slides = document.querySelectorAll('#photoTest .photo-slide');
+            var activeSlide = document.querySelector('#photoTest .photo-slide.active');
+            
+            log('test2', 'Total photos: ' + slides.length);
+            log('test2', 'Active photo index: ' + photoIndex);
+            
+            var passed = true;
+            
+            for (var i = 0; i < slides.length; i++) {
+                var slide = slides[i];
+                var hasActive = slide.classList.contains('active');
+                var visible = isVisible(slide);
+                var style = window.getComputedStyle(slide);
+                
+                log('test2', 'Photo ' + (i + 1) + ': active=' + hasActive + 
+                    ', display=' + style.display + ', visible=' + visible);
+                
+                if (hasActive && !visible) {
+                    log('test2', 'FAIL: Active photo is not visible!');
+                    passed = false;
+                }
+                if (!hasActive && visible) {
+                    log('test2', 'FAIL: Inactive photo is visible!');
+                    passed = false;
+                }
+            }
+            
+            var statusEl = document.getElementById('test2Status');
+            if (passed) {
+                log('test2', 'PASS: Photo visibility works correctly');
+                statusEl.textContent = 'PASS';
+                statusEl.className = 'test-status pass';
+            } else {
+                log('test2', 'FAIL: Photo visibility bug detected');
+                statusEl.textContent = 'FAIL';
+                statusEl.className = 'test-status fail';
+            }
+            
+            updateSummary();
+        }
+        
+        function updateSummary() {
+            var test1El = document.getElementById('test1Status');
+            var test2El = document.getElementById('test2Status');
+            var summaryEl = document.getElementById('summaryText');
+            
+            var test1Pass = test1El.textContent === 'PASS';
+            var test2Pass = test2El.textContent === 'PASS';
+            
+            if (test1Pass && test2Pass) {
+                summaryEl.innerHTML = '<strong style="color: #00d26a;">✅ All tests passed!</strong><br>' +
+                    'Carousel and photo slideshow are visible on this device.';
+            } else if (test1El.textContent === 'TESTING' || test2El.textContent === 'TESTING') {
+                summaryEl.textContent = 'Click "Run Test" buttons to verify carousel visibility';
+            } else {
+                summaryEl.innerHTML = '<strong style="color: #ff5757;">❌ Some tests failed</strong><br>' +
+                    'Carousel visibility bug detected on this device/browser.';
+            }
+        }
+        
+        function detectDevice() {
+            var ua = navigator.userAgent;
+            var deviceInfo = 'User Agent: ' + ua + '<br>';
+            deviceInfo += 'Platform: ' + navigator.platform + '<br>';
+            deviceInfo += 'Screen: ' + window.screen.width + 'x' + window.screen.height + '<br>';
+            deviceInfo += 'Viewport: ' + window.innerWidth + 'x' + window.innerHeight;
+            document.getElementById('deviceInfo').innerHTML = deviceInfo;
+        }
+        
+        // Auto-run tests on load
+        window.addEventListener('load', function() {
+            detectDevice();
+            setTimeout(function() {
+                runTest1();
+                runTest2();
+            }, 500);
+        });
+    </script>
+</body>
+</html>
