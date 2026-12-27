@@ -195,7 +195,7 @@ class UpdaterTests(unittest.TestCase):
         master, slave = pty.openpty()
         proc = subprocess.Popen(['bash', str(ROOT / 'update.sh'), '--install-dir', str(self.install), '--release-api', self.url + '/latest', '--yes'], stdin=slave, stdout=slave, stderr=slave, env=self.env, text=False)
         os.close(slave)
-        os.write(master, b'MIGRATE\n')
+        os.write(master, b'y\n')
         proc.wait(timeout=20)
         output = b''
         try:
@@ -230,7 +230,7 @@ class UpdaterTests(unittest.TestCase):
         self.release(files=files)
         master, slave = pty.openpty()
         proc = subprocess.Popen(['bash', str(ROOT / 'update.sh'), '--install-dir', str(self.install), '--release-api', self.url + '/latest', '--yes'], stdin=slave, stdout=slave, stderr=slave, env=self.env)
-        os.close(slave); os.write(master, b'MIGRATE\n'); proc.wait(timeout=20)
+        os.close(slave); os.write(master, b'y\n'); proc.wait(timeout=20)
         output = b''
         try:
             while True: output += os.read(master, 65536)
@@ -246,7 +246,7 @@ class UpdaterTests(unittest.TestCase):
         path = self.install / 'src/index.html'; path.write_bytes(b'old')
         self.release()
         command = ['bash', str(ROOT / 'update.sh'), '--install-dir', str(self.install), '--release-api', self.url + '/latest', '--yes']
-        piped = subprocess.run(command, input='MIGRATE\n', text=True, capture_output=True, timeout=20, env=self.env)
+        piped = subprocess.run(command, input='y\n', text=True, capture_output=True, timeout=20, env=self.env)
         self.assertNotEqual(piped.returncode, 0)
         master, slave = pty.openpty()
         proc = subprocess.Popen(command, stdin=slave, stdout=slave, stderr=slave, env=self.env)

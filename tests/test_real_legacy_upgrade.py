@@ -83,7 +83,7 @@ class LegacyUpgrade(unittest.TestCase):
             self.assertEqual(dropin.read_bytes(), b'[Service]\nEnvironment=MY_SETTING=private\n')
             master, slave = pty.openpty()
             upgraded = subprocess.Popen(command(ROOT / 'update.sh'), env=env, stdin=slave, stdout=slave, stderr=slave)
-            os.close(slave); os.write(master, b'MIGRATE\n'); upgraded.wait(timeout=30)
+            os.close(slave); os.write(master, b'y\n'); upgraded.wait(timeout=30)
             transcript = b''
             try:
                 while True: transcript += os.read(master, 65536)

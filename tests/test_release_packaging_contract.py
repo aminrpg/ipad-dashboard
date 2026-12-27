@@ -222,14 +222,14 @@ class PackagingTests(unittest.TestCase):
             base = 'http://127.0.0.1:%d' % server.server_port
             with urllib.request.urlopen(base + '/api/version') as response:
                 self.assertEqual(json.load(response)['version'], '2.2.4')
-            with urllib.request.urlopen(base + '/dashboard-layout.css?v=2.2.3') as response:
+            with urllib.request.urlopen(base + '/dashboard-layout.css?v=2.2.4') as response:
                 self.assertEqual(response.read(), files['src/dashboard-layout.css'])
             with urllib.request.urlopen(base + '/icons/icon.svg') as response:
                 self.assertEqual(response.read(), files['src/icons/icon.svg'])
             for name in ('manifest.json', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'):
                 with urllib.request.urlopen(base + '/' + name) as response:
                     self.assertEqual(response.read(), files['src/' + name])
-            self.assertIn(b'dashboard-layout.css?v=2.2.3', (install / 'src/index.html').read_bytes())
+            self.assertIn(b'dashboard-layout.css?v=2.2.4', (install / 'src/index.html').read_bytes())
         finally:
             server.shutdown()
             server.server_close()

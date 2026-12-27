@@ -73,7 +73,7 @@ class BootstrapTests(unittest.TestCase):
                 f = legacy / name; f.parent.mkdir(parents=True, exist_ok=True); f.write_bytes(value)
             master, slave = pty.openpty()
             proc = subprocess.Popen(cmd, env=legacy_env, stdin=slave, stdout=slave, stderr=slave)
-            os.close(slave); os.write(master, b'MIGRATE\n'); proc.wait(timeout=30)
+            os.close(slave); os.write(master, b'y\n'); proc.wait(timeout=30)
             transcript = b''
             try:
                 while True: transcript += os.read(master, 65536)

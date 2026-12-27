@@ -118,7 +118,7 @@ class SetupSecurityTests(unittest.TestCase):
         env = {**self.env, 'PATH': str(bins) + ':' + os.environ['PATH']}
         master, slave = pty.openpty()
         proc = subprocess.Popen(['bash', str(updater), '--install-dir', str(install), '--release-api', self.url + '/latest'], stdin=slave, stdout=slave, stderr=slave, env=env)
-        os.close(slave); os.write(master, b'MIGRATE\ny\n'); proc.wait(timeout=30)
+        os.close(slave); os.write(master, b'y\ny\n'); proc.wait(timeout=30)
         transcript = b''
         try:
             while True: transcript += os.read(master, 65536)
