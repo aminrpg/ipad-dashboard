@@ -2,6 +2,10 @@
 
 All notable changes to iPad Dashboard will be documented in this file.
 
+## [2.2.5] - local, unpublished
+
+- Switch carousel and photo slides from display toggling to visibility toggling; keep inactive photos hidden when the PS5 panel is active. This is a compatibility attempt, not yet verified on iOS 12 Safari.
+
 ## [2.2.2] - local, unpublished
 
 - Add a pinned bootstrap that resolves latest once and verifies the matching release archive and separate safe updater before installing or migrating.

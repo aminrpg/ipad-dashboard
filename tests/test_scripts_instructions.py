@@ -16,7 +16,7 @@ class InstructionsTests(unittest.TestCase):
     def test_setup_prints_existing_dashboard_entrypoint(self):
         base = Path(tempfile.mkdtemp(prefix='dashboard-setup-instructions-', dir=SCRATCH))
         archive = base / 'candidate.tar.gz'
-        build = subprocess.run(['python3', str(ROOT / 'release_package.py'), '--tag', 'v2.2.4', '--output', str(archive)], text=True, capture_output=True, timeout=30)
+        build = subprocess.run(['python3', str(ROOT / 'release_package.py'), '--tag', 'v2.2.5', '--output', str(archive)], text=True, capture_output=True, timeout=30)
         self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
         data = archive.read_bytes()
 
@@ -33,7 +33,7 @@ class InstructionsTests(unittest.TestCase):
         server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
         url = 'http://127.0.0.1:%d' % server.server_port
         server.routes = {
-            '/latest': json.dumps({'tag_name': 'v2.2.4', 'assets': [
+            '/latest': json.dumps({'tag_name': 'v2.2.5', 'assets': [
                 {'name': 'ipad-dashboard.tar.gz', 'browser_download_url': url + '/archive'},
                 {'name': 'ipad-dashboard.tar.gz.sha256', 'browser_download_url': url + '/sha256'},
             ]}).encode(),
@@ -44,7 +44,7 @@ class InstructionsTests(unittest.TestCase):
         thread.start()
         try:
             env = {**os.environ, 'HOME': str(base), 'TMPDIR': str(base)}
-            result = subprocess.run(['bash', str(ROOT / 'scripts/setup.sh'), '--version', 'v2.2.4', '--release-api', url + '/latest'], text=True, capture_output=True, env=env, timeout=30)
+            result = subprocess.run(['bash', str(ROOT / 'scripts/setup.sh'), '--version', 'v2.2.5', '--release-api', url + '/latest'], text=True, capture_output=True, env=env, timeout=30)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             install = base / 'ipad-dashboard'
             self.assertIn('Start with: cd "{}" && ./scripts/start.sh'.format(install), result.stdout)

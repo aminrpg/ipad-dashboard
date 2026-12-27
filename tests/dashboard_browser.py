@@ -106,6 +106,21 @@ def main():
         page.wait_for_timeout(700)
         assert 'Fixture Game' in page.locator('#ps5Content').inner_text()
         page.evaluate('nextSlide()'); assert page.locator('#ps5Slide').get_attribute('class').find('active') >= 0
+        assert page.locator('#ps5Slide').is_visible()
+        assert not page.locator('#photosSlide').is_visible()
+        assert not page.locator('.photo-slide.active img').is_visible()
+        state['ps5'] = {'status':'online'}
+        page.evaluate('fetchPS5Status()'); page.wait_for_function("document.querySelector('#photosSlide').classList.contains('active')")
+        assert page.locator('.photo-slide.active img').is_visible()
+        assert not page.locator('#ps5Slide').is_visible()
+        page.evaluate('nextSlide()')
+        assert page.locator('#ps5Slide').is_visible()
+        assert not page.locator('#photosSlide').is_visible()
+        assert not page.locator('.photo-slide.active img').is_visible()
+        page.evaluate('nextSlide()')
+        assert page.locator('.photo-slide.active img').is_visible()
+        state['ps5'] = {'status':'playing','game':'Fixture Game'}
+        page.evaluate('fetchPS5Status()'); page.wait_for_function("document.querySelector('#ps5Slide').classList.contains('active')")
         page.screenshot(path=str(OUT / 'landscape-playing.png'))
         state['ps5'] = {'status':'offline'}
         page.evaluate('fetchPS5Status()'); page.wait_for_function("document.querySelector('#photosSlide').classList.contains('active')")

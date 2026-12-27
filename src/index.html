@@ -343,13 +343,20 @@
             left: 0;
             width: 100%;
             height: 100%;
-            display: none;
-        }
-
-        .carousel-slide.active {
             display: -webkit-box;
             display: -webkit-flex;
             display: flex;
+            visibility: hidden;
+        }
+
+        /* Avoid delayed visibility changes from the card's transition: all. */
+        .carousel-slide.card {
+            -webkit-transition: none;
+            transition: none;
+        }
+
+        .carousel-slide.active {
+            visibility: visible;
             z-index: 1;
         }
 
@@ -1020,11 +1027,15 @@
             left: 0;
             width: 100%;
             height: 100%;
-            display: none;
+            display: -webkit-box;
+            display: -webkit-flex;
+            display: flex;
+            visibility: hidden;
         }
 
         .carousel-slide.active {
-            display: block;
+            visibility: visible;
+            z-index: 1;
         }
 
         .carousel-indicators {
@@ -1249,10 +1260,6 @@
             left: 0;
             width: 100%;
             height: 100%;
-            display: none;
-        }
-
-        .photo-slide.active {
             display: -webkit-box;
             display: -webkit-flex;
             display: flex;
@@ -1262,6 +1269,12 @@
             -webkit-box-pack: center;
             -webkit-justify-content: center;
             justify-content: center;
+            visibility: hidden;
+        }
+
+        /* A visible child can override a hidden parent: reveal only in the active carousel. */
+        .carousel-slide.active .photo-slide.active {
+            visibility: visible;
             z-index: 1;
         }
 
@@ -1471,7 +1484,7 @@
             </div>
             <div class="workspace">
                 <div class="carousel-row"><div class="carousel-container">
-                    <div class="carousel-slide card" id="ps5Slide" style="display: none;">
+                    <div class="carousel-slide card" id="ps5Slide">
                         <div class="card-header">
                             <span class="card-icon">🎮</span>
                             <h2 class="card-title">PlayStation 5</h2>
@@ -1622,7 +1635,7 @@ function showPhotoSlide(i){var slides=document.querySelectorAll('.photo-slide'),
 function nextPhoto(){if(photosList.length)showPhotoSlide((currentPhotoIndex+1)%photosList.length);} function nextPhotoManual(){nextPhoto();} function previousPhoto(){if(photosList.length)showPhotoSlide((currentPhotoIndex-1+photosList.length)%photosList.length);} function goToPhoto(i){showPhotoSlide(i);}
 function stopPhotoSlideshow(){if(photoTimer!==null)clearInterval(photoTimer);photoTimer=null;} function startPhotoSlideshow(){stopPhotoSlideshow();if(!photoPaused&&photosList.length>1)photoTimer=setInterval(nextPhoto,REFRESH_INTERVALS.photos);}
 function togglePhotoSlideshow(){photoPaused=!photoPaused; if(photoPaused)stopPhotoSlideshow();else startPhotoSlideshow(); var b=document.getElementById('photoPlayBtn');if(b){b.textContent=photoPaused?'▶':'⏸';b.setAttribute('aria-label',t(photoPaused?'play':'pause'));}}
-function buildCarousel(){if(carouselTimer!==null)clearInterval(carouselTimer);carouselTimer=null;var playing=ps5IsPlaying&&settings.ps5.enabled, online=settings.ps5.enabled&&lastPS5&&lastPS5.status==='online';carouselSlides=playing?['ps5Slide']:online?['photosSlide','ps5Slide']:['photosSlide'];currentSlideIndex=0;document.getElementById('ps5Slide').style.display=(playing||online)?'block':'none';document.getElementById('photosSlide').style.display=playing?'none':'block';showSlide(0);if(carouselSlides.length>1)carouselTimer=setInterval(nextSlide,REFRESH_INTERVALS.carousel);}
+function buildCarousel(){if(carouselTimer!==null)clearInterval(carouselTimer);carouselTimer=null;var playing=ps5IsPlaying&&settings.ps5.enabled, online=settings.ps5.enabled&&lastPS5&&lastPS5.status==='online';carouselSlides=playing?['ps5Slide']:online?['photosSlide','ps5Slide']:['photosSlide'];currentSlideIndex=0;showSlide(0);if(carouselSlides.length>1)carouselTimer=setInterval(nextSlide,REFRESH_INTERVALS.carousel);}
 function showSlide(i){var all=document.querySelectorAll('.carousel-slide');for(var j=0;j<all.length;j++)all[j].classList.remove('active');if(carouselSlides[i])document.getElementById(carouselSlides[i]).classList.add('active');} function nextSlide(){if(carouselSlides.length){currentSlideIndex=(currentSlideIndex+1)%carouselSlides.length;showSlide(currentSlideIndex);}}
 function fetchAndApplyVersion(){request('/api/version',function(d){if(currentVersion===null){currentVersion=d.version;var v='iPad Dashboard v'+d.version;document.title=v;translations.fa.title=v;translations.en.title=v;document.querySelector('.logo').textContent=v;}else if(currentVersion!==d.version){window.location.reload(true);}});} function checkVersion(){fetchAndApplyVersion();}
 function poll(){refreshConfig(function(){fetchWeather();fetchPiStatus();fetchPS5Status();loadPhotos();schedulePoll();});} function schedulePoll(){if(pollTimer!==null)clearTimeout(pollTimer);pollTimer=setTimeout(poll,settings.display.update_interval*1000);}
