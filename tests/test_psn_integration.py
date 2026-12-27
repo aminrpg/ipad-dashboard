@@ -181,6 +181,37 @@ class PSNIntegrationTests(unittest.TestCase):
             self.assertFalse(psn.configure('synthetic-token', target))
         self.assertFalse(target.exists())
 
+    def test_isolated_worker_with_real_psnawp_synthetic_transport(self):
+        import tempfile, shutil, subprocess, os
+        installed = os.environ.get('PSNAWP_INSTALLED_SITE')
+        if not installed:
+            self.skipTest('PSNAWP_INSTALLED_SITE not supplied')
+        site = Path(installed)
+        base = Path(tempfile.mkdtemp(prefix='psn-real-worker-', dir='/opt/data/cache/scratch'))
+        dep = base / '.local/share/ipad-dashboard/psn-deps'; dep.mkdir(parents=True)
+        for entry in site.iterdir():
+            (dep / entry.name).symlink_to(entry, target_is_directory=entry.is_dir())
+        source = ROOT / 'src/psn_api_psnawp.py'
+        runner = base / 'probe.py'
+        runner.write_text('''import os, sys
+sys.path.insert(0, os.environ['MODULE_DIR'])
+import psn_api_psnawp as psn
+from psnawp_api.core.authenticator import Authenticator
+class Response:
+ def __init__(self, data): self.data = data
+ def json(self): return self.data
+def fake(self, **kwargs):
+ if 'basicPresences' in kwargs['url']: return Response({'basicPresence': {'primaryPlatformInfo': {'onlineStatus': 'online', 'platform': 'PS5'}, 'gameTitleInfoList': [{'titleName': 'Worker fixture'}]}})
+ return Response({'accountId':'42','onlineId':'fixture'})
+Authenticator.get = fake
+assert psn.fetch_status('synthetic-token') == {'status':'playing','game':'Worker fixture'}
+print('isolated real PSNAWP fixture passed')
+''')
+        env = {**os.environ, 'HOME': str(base), 'PYTHONPATH': str(dep), 'MODULE_DIR': str(source.parent)}
+        result = subprocess.run([sys.executable, str(runner)], env=env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('isolated real PSNAWP fixture passed', result.stdout)
+
     def test_http_remains_responsive_while_psn_worker_is_slow(self):
         import backend, tempfile, json, os, time, functools, http.server, threading, urllib.request
         from unittest.mock import patch
