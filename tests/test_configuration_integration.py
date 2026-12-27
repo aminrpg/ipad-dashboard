@@ -125,7 +125,7 @@ class RealBackendBrowser(unittest.TestCase):
                         page.on('pageerror', lambda e: errors.append(str(e)))
                         page.goto(url + '/')
                         page.wait_for_function("document.querySelector('#tempWidget').textContent.indexOf('77°F') >= 0")
-                        page.wait_for_selector('.photo-slide.active img')
+                        page.wait_for_selector('#carouselImg')
                         self.assertEqual(page.locator('html').get_attribute('lang'), 'en')
                         self.assertEqual(page.locator('html').get_attribute('data-theme'), 'light')
                         self.assertIn('Paris', page.locator('#tempWidget').inner_text())
@@ -172,7 +172,7 @@ class RealBackendBrowser(unittest.TestCase):
                     for selector in ('#aqiWidget', '#sunWidget', '#statsWidget'):
                         self.assertTrue(page.locator(selector).is_visible(), selector)
                     self.assertIn('16.1', page.locator('#statsWidget').inner_text())
-                    page.wait_for_function("document.querySelector('#ps5Content').textContent.indexOf('آنلاین') >= 0")
+                    page.wait_for_function("panelElement('ps5Slide','ps5Content').textContent.indexOf('آنلاین') >= 0")
                     self.assertNotIn('playing', get('/api/ps5-status')['status'])
                     self.assertFalse(errors, errors)
                     ctx.close()

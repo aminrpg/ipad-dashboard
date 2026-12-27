@@ -13,7 +13,7 @@ import io
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-TAG = 'v2.2.5'
+TAG = 'v2.2.6'
 
 class Handler(http.server.BaseHTTPRequestHandler):
     routes = {}

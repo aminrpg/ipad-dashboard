@@ -52,7 +52,24 @@ def main():
             route.fulfill(status=200, content_type='application/json', body=json.dumps(payload))
         page.route('**/*', api)
         page.goto('http://127.0.0.1:%d/' % server.server_port)
-        page.wait_for_selector('.photo-slide.active img')
+        page.wait_for_selector('#carouselImg')
+        assert page.locator('#photoContainer img').count() == 1
+        assert page.evaluate("REFRESH_INTERVALS.photos") == 5000
+        page.wait_for_function("document.querySelector('#carouselImg').complete && document.querySelector('#carouselImg').naturalWidth > 0")
+        page.evaluate("window.initialPhoto = document.getElementById('carouselImg')")
+        page.wait_for_function("document.querySelector('#carouselImg').getAttribute('src').indexOf('two.svg') >= 0", timeout=7000)
+        page.wait_for_function("document.querySelector('#carouselImg').complete && document.querySelector('#carouselImg').naturalWidth > 0")
+        assert page.evaluate("window.initialPhoto === document.getElementById('carouselImg')")
+        assert page.locator('#carouselImg').is_visible()
+        assert page.evaluate("""() => {
+          let e = document.getElementById('carouselImg');
+          for (; e && e !== document.body; e = e.parentElement) {
+            let s = getComputedStyle(e);
+            if (s.position === 'absolute' || s.visibility !== 'visible' || s.display === 'none' || s.opacity !== '1') return false;
+          }
+          return true;
+        }""")
+        page.evaluate('goToPhoto(0)')
         page.wait_for_timeout(1200)
         def box(selector):
             element = page.locator(selector)
@@ -83,11 +100,11 @@ def main():
         assert '1012' in page.locator('#statsWidget').inner_text()
         page.evaluate('w => { let n=Date.now(); w.sun.sunrise=new Date(n-7200000).toISOString(); w.sun.sunset=new Date(n+7200000).toISOString(); renderWeatherWidgets(w); }', WEATHER)
         assert float(page.locator('.sun-mini-indicator').evaluate("e => parseFloat(e.style.bottom)")) > 20
-        assert page.locator('.photo-slide.active img').evaluate('(e) => e.complete && e.naturalWidth > 0')
-        assert '/photos/photos/' not in page.locator('.photo-slide.active img').get_attribute('src')
+        assert page.locator('#carouselImg').evaluate('(e) => e.complete && e.naturalWidth > 0')
+        assert '/photos/photos/' not in page.locator('#carouselImg').get_attribute('src')
         state['photos'] = ['one.svg','two.svg']; page.evaluate('loadPhotos()')
-        page.wait_for_function("document.querySelector('.photo-slide.active img').complete && document.querySelector('.photo-slide.active img').naturalWidth > 0")
-        assert '/photos/one.svg' in page.locator('.photo-slide.active img').get_attribute('src')
+        page.wait_for_function("document.querySelector('#carouselImg').complete && document.querySelector('#carouselImg').naturalWidth > 0")
+        assert '/photos/one.svg' in page.locator('#carouselImg').get_attribute('src')
         assert page.evaluate('Array.from(document.querySelectorAll("#statsWidget .stats-grid-item, #piSlide .pi-info-card, #piSlide .pi-metric-card")).every(e => {let r=e.getBoundingClientRect(), p=e.closest("#statsWidget, #piSlide").getBoundingClientRect(); return r.left>=p.left-1 && r.right<=p.right+1 && r.top>=p.top-1 && r.bottom<=p.bottom+1;})')
         initial_theme = page.locator('html').get_attribute('data-theme')
         assert initial_theme in ('dark', 'light')
@@ -97,37 +114,37 @@ def main():
         toggled_theme = 'light' if initial_theme == 'dark' else 'dark'
         page.locator('#themeToggle').click(); assert page.locator('html').get_attribute('data-theme') == toggled_theme
         page.screenshot(path=str(OUT / ('landscape-' + toggled_theme + '.png')))
-        page.reload(); page.wait_for_selector('.photo-slide.active img'); assert page.locator('html').get_attribute('data-theme') == toggled_theme
+        page.reload(); page.wait_for_selector('#carouselImg'); assert page.locator('html').get_attribute('data-theme') == toggled_theme
         page.locator('#themeToggle').click(); assert page.locator('html').get_attribute('data-theme') == initial_theme
         page.locator('#photoPlayBtn').click(); assert page.locator('#photoPlayBtn').inner_text() == '▶'
         page.locator('.photo-controls button').last.click(); assert page.locator('#photoCounter').inner_text() == '2/2'
         state['ps5'] = {'status':'playing','game':'Fixture Game'}
-        page.evaluate('fetchPS5Status()'); page.wait_for_function("document.querySelector('#ps5Slide').classList.contains('active')")
+        page.evaluate('fetchPS5Status()'); page.wait_for_function("document.querySelector('#ps5Slide') && document.querySelector('#ps5Slide').classList.contains('active')")
         page.wait_for_timeout(700)
         assert 'Fixture Game' in page.locator('#ps5Content').inner_text()
         page.evaluate('nextSlide()'); assert page.locator('#ps5Slide').get_attribute('class').find('active') >= 0
         assert page.locator('#ps5Slide').is_visible()
         assert not page.locator('#photosSlide').is_visible()
-        assert not page.locator('.photo-slide.active img').is_visible()
+        assert not page.locator('#carouselImg').is_visible()
         state['ps5'] = {'status':'online'}
-        page.evaluate('fetchPS5Status()'); page.wait_for_function("document.querySelector('#photosSlide').classList.contains('active')")
-        assert page.locator('.photo-slide.active img').is_visible()
+        page.evaluate('fetchPS5Status()'); page.wait_for_function("document.querySelector('#photosSlide') && document.querySelector('#photosSlide').classList.contains('active')")
+        assert page.locator('#carouselImg').is_visible()
         assert not page.locator('#ps5Slide').is_visible()
         page.evaluate('nextSlide()')
         assert page.locator('#ps5Slide').is_visible()
         assert not page.locator('#photosSlide').is_visible()
-        assert not page.locator('.photo-slide.active img').is_visible()
+        assert not page.locator('#carouselImg').is_visible()
         page.evaluate('nextSlide()')
-        assert page.locator('.photo-slide.active img').is_visible()
+        assert page.locator('#carouselImg').is_visible()
         state['ps5'] = {'status':'playing','game':'Fixture Game'}
-        page.evaluate('fetchPS5Status()'); page.wait_for_function("document.querySelector('#ps5Slide').classList.contains('active')")
+        page.evaluate('fetchPS5Status()'); page.wait_for_function("document.querySelector('#ps5Slide') && document.querySelector('#ps5Slide').classList.contains('active')")
         page.screenshot(path=str(OUT / 'landscape-playing.png'))
         state['ps5'] = {'status':'offline'}
-        page.evaluate('fetchPS5Status()'); page.wait_for_function("document.querySelector('#photosSlide').classList.contains('active')")
+        page.evaluate('fetchPS5Status()'); page.wait_for_function("document.querySelector('#photosSlide') && document.querySelector('#photosSlide').classList.contains('active')")
         state['ps5'] = {'status':'playing','game':'Fixture Game'}
-        page.evaluate('fetchPS5Status()'); page.wait_for_function("document.querySelector('#ps5Slide').classList.contains('active')")
+        page.evaluate('fetchPS5Status()'); page.wait_for_function("document.querySelector('#ps5Slide') && document.querySelector('#ps5Slide').classList.contains('active')")
         state['ps5_error'] = True; page.evaluate('fetchPS5Status()')
-        page.wait_for_function("document.querySelector('#photosSlide').classList.contains('active')")
+        page.wait_for_function("document.querySelector('#photosSlide') && document.querySelector('#photosSlide').classList.contains('active')")
         state['ps5_error'] = False
         state['pi'] = {'status':'offline'}; page.evaluate('fetchPiStatus()')
         page.wait_for_function("document.querySelector('#piContent').textContent.indexOf('آفلاین') >= 0")

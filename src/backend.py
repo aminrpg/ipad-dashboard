@@ -20,7 +20,7 @@ DEFAULTS = {
     'city': 'Tehran', 'country': 'Iran', 'language': 'fa', 'theme': 'auto',
     'weather': {'api': 'open-meteo', 'units': 'metric', 'auto_location': True},
     'display': {'show_aqi': True, 'show_sun_position': True,
-                'show_detailed_weather': True, 'photo_interval': 10, 'update_interval': 30},
+                'show_detailed_weather': True, 'photo_interval': 5, 'update_interval': 30},
     'raspberry_pi': {'enabled': True, 'monitor_cpu': True,
                      'monitor_memory': True, 'monitor_temperature': True},
     'ps5': {'enabled': True, 'use_psnawp': True}

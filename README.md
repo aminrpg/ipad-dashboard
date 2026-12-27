@@ -126,7 +126,7 @@ If the example is absent from an older installed release, obtain it from a separ
 | `weather.units` | `metric` | `metric` or `imperial` for weather temperature, wind and precipitation; Pi temperature remains Celsius. |
 | `weather.auto_location` | `true` | Try IP-based location first; if disabled or unsuccessful, geocode the configured city and country. |
 | `display.show_aqi`, `show_sun_position`, `show_detailed_weather` | `true` | Show or hide the corresponding widgets. |
-| `display.photo_interval`, `update_interval` | `10`, `30` | Integer seconds, 1–86400. Photo transition interval and polling interval respectively; polling includes config, weather, Pi, PS5 and photo list. |
+| `display.photo_interval`, `update_interval` | `5`, `30` | Integer seconds, 1–86400. Photo transition interval and polling interval respectively; polling includes config, weather, Pi, PS5 and photo list. |
 | `raspberry_pi.enabled` | `true` | Enable the Pi card and status polling. |
 | `raspberry_pi.monitor_cpu`, `monitor_memory`, `monitor_temperature` | `true` | Control those Pi metrics; disk and uptime are independent. |
 | `ps5.enabled` | `true` | Enable PS5 status polling. |

@@ -26,7 +26,7 @@ class SetupSecurityTests(unittest.TestCase):
     def setUpClass(cls):
         cls.base = Path(tempfile.mkdtemp(prefix='setup-security-', dir=os.environ.get('TMPDIR', '/opt/data/cache/scratch')))
         cls.archive = cls.base / 'real.tar.gz'
-        subprocess.run(['python3', str(ROOT / 'release_package.py'), '--tag', 'v2.2.5', '--output', str(cls.archive)], check=True, capture_output=True)
+        subprocess.run(['python3', str(ROOT / 'release_package.py'), '--tag', 'v2.2.6', '--output', str(cls.archive)], check=True, capture_output=True)
         cls.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True); cls.thread.start()
         cls.url = 'http://127.0.0.1:%d' % cls.server.server_port
@@ -36,14 +36,14 @@ class SetupSecurityTests(unittest.TestCase):
     def setUp(self):
         self.home = Path(tempfile.mkdtemp(prefix='setup-home-', dir=self.base))
         self.env = {**os.environ, 'HOME': str(self.home), 'TMPDIR': str(self.home)}
-    def serve(self, data=None, tag='v2.2.5', bad_hash=False):
+    def serve(self, data=None, tag='v2.2.6', bad_hash=False):
         data = self.archive.read_bytes() if data is None else data
         checksum = ('0' * 64 if bad_hash else hashlib.sha256(data).hexdigest()) + '  ipad-dashboard.tar.gz\n'
         Handler.routes = {'/latest': json.dumps({'tag_name': tag, 'assets': [{'name': 'ipad-dashboard.tar.gz', 'browser_download_url': self.url + '/asset'}, {'name': 'ipad-dashboard.tar.gz.sha256', 'browser_download_url': self.url + '/hash'}]}).encode(), '/asset': data, '/hash': checksum.encode()}
     def run_setup(self, *args):
-        return subprocess.run(['bash', str(ROOT / 'scripts/setup.sh'), '--version', 'v2.2.5', '--release-api', self.url + '/latest', *args], capture_output=True, text=True, env=self.env, timeout=30)
+        return subprocess.run(['bash', str(ROOT / 'scripts/setup.sh'), '--version', 'v2.2.6', '--release-api', self.url + '/latest', *args], capture_output=True, text=True, env=self.env, timeout=30)
     def test_refuses_mismatched_tag_and_archive_hash(self):
-        for tag, bad in [('v2.2.0', False), ('v2.2.5', True)]:
+        for tag, bad in [('v2.2.0', False), ('v2.2.6', True)]:
             self.serve(tag=tag, bad_hash=bad)
             result = self.run_setup()
             self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -128,5 +128,5 @@ class SetupSecurityTests(unittest.TestCase):
         self.assertEqual((install / 'src/photos/private.jpg').read_bytes(), b'photo')
         self.assertEqual((install / 'config.json').read_bytes(), b'config')
         self.assertEqual((install / 'update.sh').read_bytes(), b'old updater')
-        self.assertEqual((install / 'VERSION').read_text().strip(), '2.2.5')
+        self.assertEqual((install / 'VERSION').read_text().strip(), '2.2.6')
         self.assertEqual(len(list(self.home.glob('ipad-dashboard-update-*/backup/src/backend.py'))), 1)

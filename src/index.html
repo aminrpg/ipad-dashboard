@@ -338,26 +338,16 @@
         }
 
         .carousel-slide {
-            position: absolute;
-            top: 0;
-            left: 0;
             width: 100%;
             height: 100%;
             display: -webkit-box;
             display: -webkit-flex;
             display: flex;
-            visibility: hidden;
         }
 
-        /* Avoid delayed visibility changes from the card's transition: all. */
         .carousel-slide.card {
             -webkit-transition: none;
             transition: none;
-        }
-
-        .carousel-slide.active {
-            visibility: visible;
-            z-index: 1;
         }
 
         /* Row 2: Four weather widgets */
@@ -1021,23 +1011,6 @@
             min-height: 0;
         }
 
-        .carousel-slide {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            display: -webkit-box;
-            display: -webkit-flex;
-            display: flex;
-            visibility: hidden;
-        }
-
-        .carousel-slide.active {
-            visibility: visible;
-            z-index: 1;
-        }
-
         .carousel-indicators {
             position: absolute;
             bottom: 16px;
@@ -1246,20 +1219,11 @@
 
         /* ========== Photo Slideshow (Enhanced) ========== */
         .photo-container {
-            position: relative;
             width: 100%;
             height: 100%;
             border-radius: 12px;
             overflow: hidden;
             background: rgba(0, 0, 0, 0.3);
-        }
-
-        .photo-slide {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
             display: -webkit-box;
             display: -webkit-flex;
             display: flex;
@@ -1269,16 +1233,10 @@
             -webkit-box-pack: center;
             -webkit-justify-content: center;
             justify-content: center;
-            visibility: hidden;
         }
 
-        /* A visible child can override a hidden parent: reveal only in the active carousel. */
-        .carousel-slide.active .photo-slide.active {
-            visibility: visible;
-            z-index: 1;
-        }
-
-        .photo-slide img {
+        /* Ultra-simple carousel: single img tag, no stacking, no position absolute */
+        .photo-container img {
             max-width: 100%;
             max-height: 100%;
             width: auto;
@@ -1286,16 +1244,6 @@
             object-fit: contain;
             border-radius: 8px;
             box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
-            animation: kenBurns 8s ease-in-out infinite alternate;
-        }
-
-        @keyframes kenBurns {
-            0% {
-                transform: scale(1) translate(0, 0);
-            }
-            100% {
-                transform: scale(1.05) translate(-2%, -2%);
-            }
         }
 
         .photo-counter {
@@ -1484,6 +1432,13 @@
             </div>
             <div class="workspace">
                 <div class="carousel-row"><div class="carousel-container">
+                    <div class="carousel-slide card" id="photosSlide">
+                        <div class="photo-container" id="photoContainer">
+                            <div class="loading">
+                                <span>در حال بارگذاری عکس‌ها...</span>
+                            </div>
+                        </div>
+                    </div>
                     <div class="carousel-slide card" id="ps5Slide">
                         <div class="card-header">
                             <span class="card-icon">🎮</span>
@@ -1492,14 +1447,6 @@
                         <div id="ps5Content" class="loading">
                             <span>در حال بارگذاری...</span>
                             <div class="spinner"></div>
-                        </div>
-                    </div>
-
-                    <div class="carousel-slide card" id="photosSlide">
-                        <div class="photo-container" id="photoContainer">
-                            <div class="loading">
-                                <span>در حال بارگذاری عکس‌ها...</span>
-                            </div>
                         </div>
                     </div>
 
@@ -1531,12 +1478,16 @@
     <script>
 // Dashboard configuration client; ES5 for iOS 12.
 var API_BASE = window.location.origin;
-var REFRESH_INTERVALS = {clock:1000, weather:30000, piStatus:30000, ps5Status:30000, photos:10000, carousel:10000};
-var defaults = {language:'fa', theme:'auto', weather:{units:'metric'}, display:{show_aqi:true, show_sun_position:true, show_detailed_weather:true, photo_interval:10, update_interval:30}, raspberry_pi:{enabled:true, monitor_cpu:true, monitor_memory:true, monitor_temperature:true}, ps5:{enabled:true, use_psnawp:true}};
+var REFRESH_INTERVALS = {clock:1000, weather:30000, piStatus:30000, ps5Status:30000, photos:5000, carousel:10000};
+var defaults = {language:'fa', theme:'auto', weather:{units:'metric'}, display:{show_aqi:true, show_sun_position:true, show_detailed_weather:true, photo_interval:5, update_interval:30}, raspberry_pi:{enabled:true, monitor_cpu:true, monitor_memory:true, monitor_temperature:true}, ps5:{enabled:true, use_psnawp:true}};
 var settings = defaults, currentLang = 'fa', chosenLang = null, chosenTheme = null;
 var lastWeather = null, lastPi = null, lastPS5 = null, weatherFailed = false, piFailed = false, photosState = 'loading';
 var photosList = [], currentPhotoIndex = 0, photoTimer = null, photoPaused = false;
 var carouselSlides = [], currentSlideIndex = 0, carouselTimer = null, ps5IsPlaying = false;
+// Panels are detached, not hidden or stacked, so the photo is always in normal flow.
+var carouselPanelNodes = {};
+function cacheCarouselPanels(){var ids=['photosSlide','ps5Slide'];for(var i=0;i<ids.length;i++)carouselPanelNodes[ids[i]]=document.getElementById(ids[i]);}
+function panelElement(panel,id){return carouselPanelNodes[panel].querySelector('#'+id);}
 var pollTimer = null, currentVersion = null, versionCheckInterval = 60000;
 var translations = {
  fa:{title:'iPad Dashboard',loading:'در حال بارگذاری...',error:'خطا در دریافت اطلاعات',noPhotos:'هیچ عکسی یافت نشد',aqiUnavailable:'کیفیت هوا در دسترس نیست',feelsLike:'احساس دما',humidity:'رطوبت',wind:'باد',pressure:'فشار',uv:'شاخص UV',ip:'آی‌پی سرور',uptime:'زمان فعالیت',disk:'دیسک',temp:'دما',offline:'Raspberry Pi آفلاین است',unknown:'نامشخص',online:'آنلاین',offlineStatus:'آفلاین',playing:'در حال بازی',status:'وضعیت',game:'بازی فعلی',last:'آخرین فعالیت',language:'تغییر زبان',theme:'تغییر پوسته',previous:'عکس قبلی',next:'عکس بعدی',pause:'توقف نمایش',play:'ادامه نمایش',photo:'عکس',good:'خوب',moderate:'متوسط',sensitive:'ناسالم برای گروه‌های حساس',unhealthy:'ناسالم',veryUnhealthy:'بسیار ناسالم',hazardous:'خطرناک'},
@@ -1552,7 +1503,7 @@ function seconds(v, fallback) { return typeof v === 'number' && isFinite(v) && v
 function normalized(c) {
  c = c && typeof c === 'object' ? c : {};
  var d = c.display || {}, r = c.raspberry_pi || {}, p = c.ps5 || {}, w = c.weather || {};
- return {language:choice(c.language,['fa','en'],'fa'),theme:choice(c.theme,['auto','dark','light'],'auto'),weather:{units:choice(w.units,['metric','imperial'],'metric')},display:{show_aqi:bool(d.show_aqi,true),show_sun_position:bool(d.show_sun_position,true),show_detailed_weather:bool(d.show_detailed_weather,true),photo_interval:seconds(d.photo_interval,10),update_interval:seconds(d.update_interval,30)},raspberry_pi:{enabled:bool(r.enabled,true),monitor_cpu:bool(r.monitor_cpu,true),monitor_memory:bool(r.monitor_memory,true),monitor_temperature:bool(r.monitor_temperature,true)},ps5:{enabled:bool(p.enabled,true),use_psnawp:bool(p.use_psnawp,true)}};
+ return {language:choice(c.language,['fa','en'],'fa'),theme:choice(c.theme,['auto','dark','light'],'auto'),weather:{units:choice(w.units,['metric','imperial'],'metric')},display:{show_aqi:bool(d.show_aqi,true),show_sun_position:bool(d.show_sun_position,true),show_detailed_weather:bool(d.show_detailed_weather,true),photo_interval:seconds(d.photo_interval,5),update_interval:seconds(d.update_interval,30)},raspberry_pi:{enabled:bool(r.enabled,true),monitor_cpu:bool(r.monitor_cpu,true),monitor_memory:bool(r.monitor_memory,true),monitor_temperature:bool(r.monitor_temperature,true)},ps5:{enabled:bool(p.enabled,true),use_psnawp:bool(p.use_psnawp,true)}};
 }
 function effectiveTheme() { var v = chosenTheme || settings.theme; return v === 'auto' ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : v; }
 function initTheme() { var v = effectiveTheme(); document.documentElement.setAttribute('data-theme',v); document.getElementById('themeIcon').textContent = v === 'dark' ? '🌙' : '☀️'; }
@@ -1564,9 +1515,9 @@ function applyLanguage() {
  document.querySelector('.logo').textContent = t('title'); updateDate(new Date());
  if (lastWeather) renderWeatherWidgets(lastWeather); else if (weatherFailed) renderWeatherError(); else ['tempWidget','aqiWidget','sunWidget','statsWidget'].forEach(function(id){document.getElementById(id).innerHTML='<div class="loading">'+esc(t('loading'))+'</div>';});
  if (lastPi) renderPiStatus(lastPi); else document.getElementById('piContent').innerHTML = '<div class="'+(piFailed?'error':'loading')+'">'+esc(t(piFailed?'error':'loading'))+'</div>';
- if (lastPS5) renderPS5Status(lastPS5); else document.getElementById('ps5Content').textContent = t('loading');
+ if (lastPS5) renderPS5Status(lastPS5); else panelElement('ps5Slide','ps5Content').textContent = t('loading');
  if (photosState === 'empty' || photosState === 'error' || photosState === 'loading') renderPhotoState();
- var buttons = document.querySelectorAll('.photo-btn'); if(buttons.length === 3) { buttons[0].setAttribute('aria-label',t('previous')); buttons[1].setAttribute('aria-label',t(photoPaused ? 'play':'pause')); buttons[2].setAttribute('aria-label',t('next')); }
+ var buttons = carouselPanelNodes.photosSlide.querySelectorAll('.photo-btn'); if(buttons.length === 3) { buttons[0].setAttribute('aria-label',t('previous')); buttons[1].setAttribute('aria-label',t(photoPaused ? 'play':'pause')); buttons[2].setAttribute('aria-label',t('next')); }
 }
 function toggleLanguage() { chosenLang = currentLang === 'fa' ? 'en':'fa'; storageSet('dashboard-lang',chosenLang); currentLang = chosenLang; applyLanguage(); }
 function setVisible(id,on) { document.getElementById(id).style.display = on ? '' : 'none'; }
@@ -1625,21 +1576,20 @@ function renderPiStatus(d){
 }
 function fetchPiStatus(){if(!settings.raspberry_pi.enabled)return;request('/api/pi-status',function(d){if(!settings.raspberry_pi.enabled)return;lastPi=d;piFailed=false;renderPiStatus(d);if(d.status==='online')request('/api/server-ip',function(ip){var el=document.getElementById('serverIP');if(el&&ip.ip)el.textContent=ip.ip;});},function(){if(!settings.raspberry_pi.enabled)return;lastPi=null;piFailed=true;document.getElementById('piContent').innerHTML='<div class="error">'+esc(t('error'))+'</div>';});}
 function fetchPS5Status(){if(!settings.ps5.enabled)return;request('/api/ps5-status',function(d){if(!settings.ps5.enabled)return;var oldStatus=lastPS5&&lastPS5.status;lastPS5=d;ps5IsPlaying=d.status==='playing';renderPS5Status(d);if(oldStatus!==d.status)buildCarousel();},function(){var previous=lastPS5;lastPS5=null;ps5IsPlaying=false;if(previous)buildCarousel();});}
-function renderPS5Status(d){var status=d.status, value=status==='playing'?t('playing'):status==='online'?t('online'):status==='offline'?t('offlineStatus'):t('unknown'); var html='<div class="status-info"><div class="status-row"><span class="status-label">'+esc(t('status'))+'</span><span class="status-value">'+esc(value)+'</span></div>'; if(status==='playing'&&d.game)html+='<div class="status-row"><span class="status-label">'+esc(t('game'))+'</span><span class="status-value">'+esc(d.game)+'</span></div>'; if(d.last_online)html+='<div class="status-row"><span class="status-label">'+esc(t('last'))+'</span><span class="status-value">'+esc(d.last_online)+'</span></div>';document.getElementById('ps5Content').innerHTML=html+'</div>';}
-function renderPhotoState(){document.getElementById('photoContainer').innerHTML='<div class="'+(photosState==='error'?'error':'loading')+'">'+esc(t(photosState==='empty'?'noPhotos':photosState==='error'?'error':'loading'))+'</div>';}
+function renderPS5Status(d){var status=d.status, value=status==='playing'?t('playing'):status==='online'?t('online'):status==='offline'?t('offlineStatus'):t('unknown'); var html='<div class="status-info"><div class="status-row"><span class="status-label">'+esc(t('status'))+'</span><span class="status-value">'+esc(value)+'</span></div>'; if(status==='playing'&&d.game)html+='<div class="status-row"><span class="status-label">'+esc(t('game'))+'</span><span class="status-value">'+esc(d.game)+'</span></div>'; if(d.last_online)html+='<div class="status-row"><span class="status-label">'+esc(t('last'))+'</span><span class="status-value">'+esc(d.last_online)+'</span></div>';panelElement('ps5Slide','ps5Content').innerHTML=html+'</div>';}
+function renderPhotoState(){panelElement('photosSlide','photoContainer').innerHTML='<div class="'+(photosState==='error'?'error':'loading')+'">'+esc(t(photosState==='empty'?'noPhotos':photosState==='error'?'error':'loading'))+'</div>';}
 function validPhoto(p){return typeof p==='string' && p.length>0 && !/[\x00-\x1f]/.test(p) && p.indexOf('..')<0 && p.indexOf('://')<0 && p.indexOf('//')!==0 && (p.charAt(0)!=='/' || p.indexOf('/photos/')===0);}
 function loadPhotos(){request('/api/photos',function(d){var list=Array.isArray(d.photos)?d.photos.filter(validPhoto):[];if(!list.length){stopPhotoSlideshow(); photosList=[];photosState='empty';renderPhotoState();return;} if(photosState==='ready'&&JSON.stringify(list)===JSON.stringify(photosList))return; photosList=list;currentPhotoIndex=0; photosState='ready';initPhotoSlideshow();},function(){stopPhotoSlideshow();photosList=[];photosState='error';renderPhotoState();});}
-function initPhotoSlideshow(){var container=document.getElementById('photoContainer'), html='',i;stopPhotoSlideshow();for(i=0;i<photosList.length;i++){var src=photosList[i].charAt(0)==='/'?photosList[i]:'/photos/'+photosList[i]; html+='<div class="photo-slide'+(i===0?' active':'')+'"><img src="'+esc(src)+'" alt="'+esc(t('photo')+' '+(i+1))+'"></div>';}
- html+='<div class="photo-counter" id="photoCounter">1/'+photosList.length+'</div><div class="photo-controls"><button class="photo-btn" onclick="previousPhoto()" aria-label="'+esc(t('previous'))+'">◀</button><button class="photo-btn" onclick="togglePhotoSlideshow()" id="photoPlayBtn" aria-label="'+esc(t(photoPaused?'play':'pause'))+'">'+(photoPaused?'▶':'⏸')+'</button><button class="photo-btn" onclick="nextPhotoManual()" aria-label="'+esc(t('next'))+'">▶</button></div>'; if(photosList.length<=10){html+='<div class="photo-dots">';for(i=0;i<photosList.length;i++)html+='<div class="photo-dot'+(i===0?' active':'')+'" onclick="goToPhoto('+i+')"></div>';html+='</div>';} container.innerHTML=html;if(photosList.length>1&&!photoPaused)startPhotoSlideshow();}
-function showPhotoSlide(i){var slides=document.querySelectorAll('.photo-slide'),dots=document.querySelectorAll('.photo-dot');for(var j=0;j<slides.length;j++){slides[j].classList.remove('active');if(dots[j])dots[j].classList.remove('active');}if(slides[i]){slides[i].classList.add('active');if(dots[i])dots[i].classList.add('active');currentPhotoIndex=i;document.getElementById('photoCounter').textContent=(i+1)+'/'+photosList.length;}}
+function initPhotoSlideshow(){var container=panelElement('photosSlide','photoContainer'), html='',i;stopPhotoSlideshow();var src=photosList[currentPhotoIndex].charAt(0)==='/'?photosList[currentPhotoIndex]:'/photos/'+photosList[currentPhotoIndex]; html='<img id="carouselImg" src="'+esc(src)+'" alt="'+esc(t('photo')+' '+(currentPhotoIndex+1))+'">'; html+='<div class="photo-counter" id="photoCounter">'+(currentPhotoIndex+1)+'/'+photosList.length+'</div><div class="photo-controls"><button class="photo-btn" onclick="previousPhoto()" aria-label="'+esc(t('previous'))+'">◀</button><button class="photo-btn" onclick="togglePhotoSlideshow()" id="photoPlayBtn" aria-label="'+esc(t(photoPaused?'play':'pause'))+'">'+(photoPaused?'▶':'⏸')+'</button><button class="photo-btn" onclick="nextPhotoManual()" aria-label="'+esc(t('next'))+'">▶</button></div>'; if(photosList.length<=10){html+='<div class="photo-dots">';for(i=0;i<photosList.length;i++)html+='<div class="photo-dot'+(i===currentPhotoIndex?' active':'')+'" onclick="goToPhoto('+i+')"></div>';html+='</div>';} container.innerHTML=html;if(photosList.length>1&&!photoPaused)startPhotoSlideshow();}
+function showPhotoSlide(i){if(i<0||i>=photosList.length)return;currentPhotoIndex=i;var img=panelElement('photosSlide','carouselImg');if(img){var src=photosList[i].charAt(0)==='/'?photosList[i]:'/photos/'+photosList[i];img.src=src;img.alt=t('photo')+' '+(i+1);}var counter=panelElement('photosSlide','photoCounter');if(counter)counter.textContent=(i+1)+'/'+photosList.length;var dots=carouselPanelNodes.photosSlide.querySelectorAll('.photo-dot');for(var j=0;j<dots.length;j++){if(j===i)dots[j].classList.add('active');else dots[j].classList.remove('active');}}
 function nextPhoto(){if(photosList.length)showPhotoSlide((currentPhotoIndex+1)%photosList.length);} function nextPhotoManual(){nextPhoto();} function previousPhoto(){if(photosList.length)showPhotoSlide((currentPhotoIndex-1+photosList.length)%photosList.length);} function goToPhoto(i){showPhotoSlide(i);}
 function stopPhotoSlideshow(){if(photoTimer!==null)clearInterval(photoTimer);photoTimer=null;} function startPhotoSlideshow(){stopPhotoSlideshow();if(!photoPaused&&photosList.length>1)photoTimer=setInterval(nextPhoto,REFRESH_INTERVALS.photos);}
-function togglePhotoSlideshow(){photoPaused=!photoPaused; if(photoPaused)stopPhotoSlideshow();else startPhotoSlideshow(); var b=document.getElementById('photoPlayBtn');if(b){b.textContent=photoPaused?'▶':'⏸';b.setAttribute('aria-label',t(photoPaused?'play':'pause'));}}
+function togglePhotoSlideshow(){photoPaused=!photoPaused; if(photoPaused)stopPhotoSlideshow();else startPhotoSlideshow(); var b=panelElement('photosSlide','photoPlayBtn');if(b){b.textContent=photoPaused?'▶':'⏸';b.setAttribute('aria-label',t(photoPaused?'play':'pause'));}}
 function buildCarousel(){if(carouselTimer!==null)clearInterval(carouselTimer);carouselTimer=null;var playing=ps5IsPlaying&&settings.ps5.enabled, online=settings.ps5.enabled&&lastPS5&&lastPS5.status==='online';carouselSlides=playing?['ps5Slide']:online?['photosSlide','ps5Slide']:['photosSlide'];currentSlideIndex=0;showSlide(0);if(carouselSlides.length>1)carouselTimer=setInterval(nextSlide,REFRESH_INTERVALS.carousel);}
-function showSlide(i){var all=document.querySelectorAll('.carousel-slide');for(var j=0;j<all.length;j++)all[j].classList.remove('active');if(carouselSlides[i])document.getElementById(carouselSlides[i]).classList.add('active');} function nextSlide(){if(carouselSlides.length){currentSlideIndex=(currentSlideIndex+1)%carouselSlides.length;showSlide(currentSlideIndex);}}
+function showSlide(i){var container=document.querySelector('.carousel-container'), ids=['photosSlide','ps5Slide'], target=carouselPanelNodes[carouselSlides[i]];if(!target)return;for(var j=0;j<ids.length;j++){var panel=carouselPanelNodes[ids[j]];panel.classList.remove('active');if(panel!==target&&panel.parentNode===container)container.removeChild(panel);}target.classList.add('active');if(target.parentNode!==container)container.insertBefore(target,document.getElementById('carouselIndicators'));} function nextSlide(){if(carouselSlides.length){currentSlideIndex=(currentSlideIndex+1)%carouselSlides.length;showSlide(currentSlideIndex);}}
 function fetchAndApplyVersion(){request('/api/version',function(d){if(currentVersion===null){currentVersion=d.version;var v='iPad Dashboard v'+d.version;document.title=v;translations.fa.title=v;translations.en.title=v;document.querySelector('.logo').textContent=v;}else if(currentVersion!==d.version){window.location.reload(true);}});} function checkVersion(){fetchAndApplyVersion();}
 function poll(){refreshConfig(function(){fetchWeather();fetchPiStatus();fetchPS5Status();loadPhotos();schedulePoll();});} function schedulePoll(){if(pollTimer!==null)clearTimeout(pollTimer);pollTimer=setTimeout(poll,settings.display.update_interval*1000);}
-function init(){chosenLang=choice(storageGet('dashboard-lang'),['fa','en'],null);chosenTheme=choice(storageGet('theme'),['light','dark','auto'],null);document.getElementById('themeToggle').addEventListener('click',toggleTheme);document.getElementById('langToggle').addEventListener('click',toggleLanguage);initClockMarks();updateClock();setInterval(updateClock,1000);checkVersion();setInterval(checkVersion,versionCheckInterval);buildCarousel();applyConfig(defaults);poll();}
+function init(){cacheCarouselPanels();chosenLang=choice(storageGet('dashboard-lang'),['fa','en'],null);chosenTheme=choice(storageGet('theme'),['light','dark','auto'],null);document.getElementById('themeToggle').addEventListener('click',toggleTheme);document.getElementById('langToggle').addEventListener('click',toggleLanguage);initClockMarks();updateClock();setInterval(updateClock,1000);checkVersion();setInterval(checkVersion,versionCheckInterval);buildCarousel();applyConfig(defaults);poll();}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 document.addEventListener('visibilitychange',function(){if(!document.hidden)updateClock();});
     </script>

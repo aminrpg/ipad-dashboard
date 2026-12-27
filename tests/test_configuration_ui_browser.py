@@ -44,7 +44,7 @@ def main():
                 else: r.continue_(); return
                 r.fulfill(status=200,content_type='application/json',body=json.dumps(data))
             page.route('**/*',route);page.goto('http://127.0.0.1:%d/'%server.server_port)
-            page.wait_for_selector('.photo-slide.active img');page.wait_for_function("document.querySelector('#tempWidget').textContent.indexOf('24°')>=0")
+            page.wait_for_selector('#carouselImg');page.wait_for_function("document.querySelector('#tempWidget').textContent.indexOf('24°')>=0")
             return ctx,page
         def clipping(page):
             return page.evaluate('''() => { const problems=[]; for (const sel of ['#statsWidget','#piSlide','#tempWidget','#aqiWidget','#sunWidget']) {const p=document.querySelector(sel); if(getComputedStyle(p).display==='none')continue; const a=p.getBoundingClientRect(); for(const e of p.querySelectorAll('.stats-grid-item,.stats-item-value,.stats-item-label,.pi-info-card,.pi-metric-card,.pi-card-value,.pi-metric-value,.sun-widget-times,.sun-widget-uv')) {const b=e.getBoundingClientRect(); if(b.left<a.left-1||b.right>a.right+1||b.top<a.top-1||b.bottom>a.bottom+1)problems.push([sel,e.className,b.toJSON(),a.toJSON()]);}} return problems; }''')
@@ -55,7 +55,7 @@ def main():
             assert '42.0%' in p.locator('#piContent').inner_text()
             assert not clipping(p), clipping(p)
             assert p.evaluate('document.documentElement.scrollHeight<=innerHeight && document.documentElement.scrollWidth<=innerWidth')
-            assert p.locator('.photo-slide.active img').evaluate('(e)=>e.complete && e.naturalWidth>0')
+            assert p.locator('#carouselImg').evaluate('(e)=>e.complete && e.naturalWidth>0')
             p.locator('#photoPlayBtn').click();p.locator('.photo-controls button').last.click(); assert p.locator('#photoCounter').inner_text()=='2/2'
             p.locator('#langToggle').click();assert p.locator('html').get_attribute('lang')=='en'; assert 'Clear sky' in p.locator('#tempWidget').inner_text();assert 'Feels like' in p.locator('#statsWidget').inner_text(); assert 'Moderate' in p.locator('#aqiWidget').inner_text();assert 'Uptime' in p.locator('#piContent').inner_text()
             assert not clipping(p),clipping(p)

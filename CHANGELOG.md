@@ -2,6 +2,11 @@
 
 All notable changes to iPad Dashboard will be documented in this file.
 
+## [2.2.6] - local, unpublished
+
+- Replace stacked photo slides with one in-flow `<img>` whose `src` changes on a timer, defaulting to five seconds; existing configured intervals are preserved. The PS5/photo panel switch detaches the inactive panel instead of relying on visibility or stacking.
+- iOS 12.5.8 device testing is still required.
+
 ## [2.2.5] - local, unpublished
 
 - Switch carousel and photo slides from display toggling to visibility toggling; keep inactive photos hidden when the PS5 panel is active. This is a compatibility attempt, not yet verified on iOS 12 Safari.

@@ -12,7 +12,7 @@
     "show_aqi": true,
     "show_sun_position": true,
     "show_detailed_weather": true,
-    "photo_interval": 10,
+    "photo_interval": 5,
     "update_interval": 30
   },
   "raspberry_pi": {
