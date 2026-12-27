@@ -257,6 +257,78 @@ class UpdaterTests(unittest.TestCase):
         self.assertFalse((self.install / 'src/backend.py').exists())
         self.assertFalse((self.install / '.ipad-dashboard-update-state.json').exists())
 
+    def test_modified_tracked_ui_offers_replacement_with_backup(self):
+        self.release()
+        first = self.run_update()
+        self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
+        index = self.install / 'src/index.html'
+        index.write_bytes(b'locally customized dashboard')
+        files = {'src/index.html': b'updated dashboard', 'src/backend.py': b'new backend',
+                 'scripts/start.sh': b'#!/bin/bash\n', 'update.sh': b'#!/bin/bash\n'}
+        self.release(version='v2.2.4', files=files)
+        Handler.routes['/latest'] = json.dumps({'tag_name': 'v2.2.4', 'assets': [
+            {'name': 'ipad-dashboard.tar.gz', 'browser_download_url': self.url + '/asset'}]}).encode()
+        rejected = self.run_update()
+        self.assertNotEqual(rejected.returncode, 0)
+        self.assertEqual(index.read_bytes(), b'locally customized dashboard')
+        master, slave = pty.openpty()
+        proc = subprocess.Popen(['bash', str(ROOT / 'update.sh'), '--install-dir', str(self.install),
+                                 '--release-api', self.url + '/latest', '--yes'],
+                                stdin=slave, stdout=slave, stderr=slave, env=self.env)
+        os.close(slave)
+        os.write(master, b'y\n')
+        proc.wait(timeout=20)
+        output = b''
+        try:
+            while True:
+                output += os.read(master, 65536)
+        except OSError:
+            pass
+        os.close(master)
+        self.assertEqual(proc.returncode, 0, output.decode(errors='replace'))
+        self.assertIn('src/index.html', output.decode(errors='replace'))
+        self.assertEqual(index.read_bytes(), b'updated dashboard')
+        backups = list(self.home.glob('ipad-dashboard-update-*/backup/src/index.html'))
+        self.assertEqual(len(backups), 1)
+        self.assertEqual(backups[0].read_bytes(), b'locally customized dashboard')
+        state = json.loads((self.install / '.ipad-dashboard-update-state.json').read_text())
+        self.assertEqual(state['files']['src/index.html'], hashlib.sha256(b'updated dashboard').hexdigest())
+
+    def test_unmanaged_ui_with_existing_state_is_backed_up_and_tracked(self):
+        self.release()
+        first = self.run_update()
+        self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
+        index = self.install / 'src/index.html'
+        index.write_bytes(b'unmanaged old dashboard')
+        state_path = self.install / '.ipad-dashboard-update-state.json'
+        state = json.loads(state_path.read_text())
+        del state['files']['src/index.html']
+        state_path.write_text(json.dumps(state))
+        self.release(files={'src/index.html': b'new dashboard release', 'src/backend.py': b'new backend',
+                            'scripts/start.sh': b'#!/bin/bash\n', 'update.sh': b'#!/bin/bash\n'})
+        master, slave = pty.openpty()
+        proc = subprocess.Popen(['bash', str(ROOT / 'update.sh'), '--install-dir', str(self.install),
+                                 '--release-api', self.url + '/latest', '--yes'],
+                                stdin=slave, stdout=slave, stderr=slave, env=self.env)
+        os.close(slave)
+        os.write(master, b'y\n')
+        proc.wait(timeout=20)
+        output = b''
+        try:
+            while True:
+                output += os.read(master, 65536)
+        except OSError:
+            pass
+        os.close(master)
+        self.assertEqual(proc.returncode, 0, output.decode(errors='replace'))
+        self.assertIn('src/index.html', output.decode(errors='replace'))
+        self.assertEqual(index.read_bytes(), b'new dashboard release')
+        backups = list(self.home.glob('ipad-dashboard-update-*/backup/src/index.html'))
+        self.assertEqual(len(backups), 1)
+        self.assertEqual(backups[0].read_bytes(), b'unmanaged old dashboard')
+        state = json.loads(state_path.read_text())
+        self.assertEqual(state['files']['src/index.html'], hashlib.sha256(b'new dashboard release').hexdigest())
+
     def test_unmanaged_conflict_never_overwritten(self):
         (self.install / 'src').mkdir()
         (self.install / 'src/index.html').write_text('my custom dashboard')

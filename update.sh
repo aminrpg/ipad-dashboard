@@ -24,8 +24,8 @@ ALLOWED = {'update.sh', 'VERSION', 'README.md', 'requirements.txt', 'config.exam
            'scripts/install_dependencies.sh', 'scripts/install_qrcode.sh',
            'scripts/install_service.sh', 'scripts/uninstall_service.sh', 'scripts/deploy.sh'}
 REQUIRED = {'config.example.json', 'update.sh', 'VERSION', 'src/index.html', 'src/backend.py', 'scripts/start.sh'}
-# Only explicit application code paths may be adopted during first migration.
-MIGRATABLE = {name for name in ALLOWED if name.startswith(('src/', 'scripts/')) and name != 'update.sh'} | {'VERSION'}
+# Only explicit release application paths may be adopted or replaced with approval.
+MIGRATABLE = {name for name in ALLOWED if name.startswith(('src/', 'scripts/'))} | {'VERSION'}
 INPUT = os.fdopen(3, 'r')
 def ask(prompt):
     print(prompt, end='', flush=True)
@@ -211,7 +211,7 @@ def main():
                 continue
             if current != files[name]:
                 if current != old.get(name):
-                    if name in MIGRATABLE and name not in old:
+                    if name in MIGRATABLE:
                         conflicts.append(name)
                         changes.append(name)
                         continue
@@ -228,7 +228,7 @@ def main():
     if preserved_unmanaged:
         print('Preserving unmanaged non-code files: ' + ', '.join(preserved_unmanaged))
     if conflicts:
-        print('Unmanaged code files will be backed up and overwritten:')
+        print('Unmanaged or locally modified code files will be backed up and overwritten:')
         for name in conflicts: print('  ' + name)
         print('Config, photos, unknown files and the old updater are preserved.')
         if not INPUT.isatty() or not sys.stdout.isatty():
