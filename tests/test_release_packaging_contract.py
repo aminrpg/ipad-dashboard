@@ -134,7 +134,7 @@ class PackagingTests(unittest.TestCase):
             content = {m.name[len('ipad-dashboard/'):]: tf.extractfile(m).read() for m in members}
             manifest = json.loads(content.pop('release-manifest.json'))
             self.assertEqual(manifest['version'], 'v2.2.3')
-            self.assertEqual(content['VERSION'], b'2.2.3\n')
+            self.assertEqual(content['VERSION'], b'2.2.3')
             self.assertTrue({'src/manifest.json', 'src/icons/icon-180.png', 'src/icons/icon-192.png', 'src/icons/icon-512.png'} <= set(content))
             self.assertEqual(manifest['files'], {k: hashlib.sha256(v).hexdigest() for k, v in content.items()})
             self.assertTrue({'update.sh', 'src/index.html', 'src/backend.py', 'scripts/start.sh', 'src/dashboard-layout.css', 'requirements.txt'} <= set(content))

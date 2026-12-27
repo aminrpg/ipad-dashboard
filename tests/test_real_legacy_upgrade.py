@@ -92,7 +92,7 @@ class LegacyUpgrade(unittest.TestCase):
             self.assertEqual(upgraded.returncode, 0, transcript.decode(errors='replace'))
             self.assertIn('VERSION', transcript.decode(errors='replace'))
             self.assertIn('previous: v2.2.0', transcript.decode(errors='replace'))
-            self.assertEqual((install / 'VERSION').read_bytes(), b'2.2.3\n')
+            self.assertEqual((install / 'VERSION').read_bytes(), b'2.2.3')
             self.assertEqual((install / 'config.example.json').read_bytes(), (ROOT / 'config.example.json').read_bytes())
             self.assertEqual((install / 'update.sh').read_bytes(), (ROOT / 'update.sh').read_bytes())
             for name, digest in before.items():
@@ -101,7 +101,7 @@ class LegacyUpgrade(unittest.TestCase):
             self.assertEqual(dropin.read_bytes(), b'[Service]\nEnvironment=MY_SETTING=private\n')
             state = json.loads((install / '.ipad-dashboard-update-state.json').read_text())
             self.assertEqual(state['version'], 'v2.2.3')
-            self.assertEqual(state['files']['VERSION'], hashlib.sha256(b'2.2.3\n').hexdigest())
+            self.assertEqual(state['files']['VERSION'], hashlib.sha256(b'2.2.3').hexdigest())
             backups = list(RUN.glob('ipad-dashboard-update-*/backup/VERSION'))
             self.assertEqual(len(backups), 1)
             self.assertEqual(backups[0].read_bytes(), b'2.2.0\n')
