@@ -30,6 +30,17 @@ class PSNSecurityRegression(unittest.TestCase):
             self.assertEqual(backend.query_psn(), {'status':'unknown'})
             worker.assert_not_called()
 
+    def test_unsafe_parent_permissions_rejected_for_setup_and_read(self):
+        private = self.base / 'private'; private.mkdir(mode=0o700)
+        self.base.chmod(0o777)
+        target = private / 'psn.json'
+        self.assertFalse(psn.configure('synthetic-token', target, validator=lambda _: {'status':'offline'}))
+        self.assertFalse(target.exists())
+        target.write_text('{"npsso_token":"synthetic-token"}'); target.chmod(0o600)
+        with patch.object(psn, 'credential_path', return_value=str(target)), patch.object(backend.subprocess, 'run') as worker:
+            self.assertEqual(backend.query_psn(), {'status':'unknown'})
+            worker.assert_not_called()
+
     def test_failed_publication_retains_complete_private_stage_and_retry(self):
         target = self.base / 'psn.json'
         valid = lambda _: {'status':'offline'}
